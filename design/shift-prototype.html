@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHIFT — game prototype</title>
+<meta name="description" content="An interactive design-review prototype of SHIFT, a dark, minimalist sliding-number 15-puzzle for Android TV. Reviewers drive a simulated TV screen with an on-screen remote or the keyboard, play the 4×4 puzzle, and jump straight to any screen or edge-case state. Tabs hold the design system, screen and state inventory, user flows, edge-case checklist and developer handoff specs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Design tokens (single source; the TV stage uses 1rem = 1dp) ===== */
+:root{color-scheme:dark;--bg:#12131C;--surface:#1C1E2B;--raised:#2A2D3F;--tile:#2A2D3F;--sel:#2A2D3F;--focus:#F7F4EE;--dark:#12131C;--accent:#7D8BFF;--ink:#F7F4EE;--ink2:#A3A6B8;--ok:#43D6A1;--star:#FFC94A;--danger:#FF7A6B;--daily:#FF8A3D;--r1:#FF7A6B;--r2:#FFC94A;--r3:#43D6A1;--r4:#5CB8FF;--t-beg:#43D6A1;--t-easy:#5CB8FF;--t-norm:#A98CFF;--t-adv:#FFC94A;--t-exp:#FF7A6B;--shell:#0A0B10;--line:#262938;--muted:#5A5D72;--disp:'Space Grotesk',Inter,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+html{font-size:2px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--shell);color:var(--ink);font:15px/1.55 Inter,Roboto,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){.shell-anim{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===================== SHELL HEADER ===================== -->
+<style>
+.top{display:flex;align-items:center;gap:20px;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--shell);z-index:50}
+.brand{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
+.brand b{color:var(--ink);font-size:17px;letter-spacing:.06em}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.tabs button{background:none;border:0;color:var(--ink2);font:500 14px Inter,sans-serif;padding:9px 14px;border-radius:8px;cursor:pointer;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.tabs button:focus-visible,.shell button:focus-visible,.shell select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mk{display:inline-grid;grid-template-columns:repeat(2,9px);gap:2px}.mk i{width:9px;height:9px;border-radius:2px;background:var(--tile)}.mk i:nth-child(1){background:var(--r1)}.mk i:nth-child(2){background:var(--r2)}.mk i.a{background:var(--r3)}.mk i.e{background:none;box-shadow:inset 0 0 0 1px #3a4352}
+.tab:not(.on){display:none!important}.doc.on{display:block}
+</style>
+<header class="top shell">
+  <div class="brand"><span class="mk"><i></i><i></i><i class="a"></i><i class="e"></i></span><b>SHIFT</b><span>UX/UI prototype · design review v1 · Android TV</span></div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="proto" aria-selected="true">Prototype</button>
+    <button role="tab" data-tab="ds">Design system</button>
+    <button role="tab" data-tab="inv">Screens &amp; states</button>
+    <button role="tab" data-tab="flows">Flows</button>
+    <button role="tab" data-tab="edge">Edge cases</button>
+    <button role="tab" data-tab="hand">Handoff</button>
+  </nav>
+</header>
+
+<!-- ===================== TV STAGE (component styles, dp units) ===================== -->
+<style>
+#tv{--t-slide:160ms;--t-focus:120ms;--t-btn:120ms;--t-screen:220ms;--ease:cubic-bezier(.2,.7,.2,1)}
+#tv.rm{--t-slide:90ms;--t-screen:120ms}
+#tv.noanim{--t-slide:0ms;--t-focus:0ms;--t-btn:0ms;--t-screen:0ms}
+#tv.noanim *,#tv.noanim *::after{animation:none!important}
+.tvf{font-family:Inter,Roboto,system-ui,sans-serif;color:var(--ink);font-size:10rem;line-height:1.4}
+#tv{position:absolute;left:50%;top:50%;width:960rem;height:540rem;background:var(--bg);overflow:hidden;transform-origin:center;border-radius:6px;box-shadow:0 0 0 1px #000,0 0 0 9px #050608,0 30px 90px rgba(0,0,0,.7)}
+
+.scr{position:absolute;inset:0;padding:27rem 48rem}
+.enter{animation:scrIn var(--t-screen) var(--ease) both}
+@keyframes scrIn{from{opacity:0;transform:translateY(6rem)}to{opacity:1;transform:none}}
+#tv.rm .enter{animation-name:fadeOnly}
+@keyframes fadeOnly{from{opacity:0}to{opacity:1}}
+.h1{font-family:var(--disp);font-size:22rem;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.15}
+.sub{font-size:10rem;color:var(--ink2);margin:0}
+.cap{font-size:9rem;color:var(--ink2);margin:0}
+.num{font-variant-numeric:tabular-nums}
+.logo{display:flex;align-items:center;gap:12rem}
+.logo b{font-family:var(--disp);font-size:32rem;font-weight:700;letter-spacing:.06em;line-height:1}
+.lmark{display:grid;grid-template-columns:repeat(2,13rem);gap:2.5rem}.lmark i{width:13rem;height:13rem;border-radius:3rem;background:var(--tile)}.lmark i:nth-child(1){background:var(--r1)}.lmark i:nth-child(2){background:var(--r2)}.lmark i.a{background:var(--r3)}.lmark i.e{background:none;box-shadow:inset 0 0 0 1rem #3a4352}
+.chip{display:inline-flex;align-items:center;gap:4rem;font-size:9rem;padding:3rem 9rem;border-radius:20rem;background:var(--raised);color:var(--ink2);font-weight:600;white-space:nowrap}
+.chip.ac{background:var(--accent);color:var(--dark)}
+.chip.ok{background:var(--ok);color:var(--dark)}
+.chip.st{background:var(--star);color:var(--dark)}
+.kc{display:inline-block;border:1rem solid #3A3D52;border-radius:4rem;padding:0 5rem;color:var(--ink);font-size:8.5rem;font-weight:600;line-height:13rem;margin-right:4rem}
+.st{width:1em;height:1em;fill:none;stroke:var(--muted);stroke-width:1.8;vertical-align:-.12em}.st.on{fill:var(--star);stroke:var(--star)}
+.srow-stars{display:inline-flex;gap:.12em}
+/* buttons */
+.tbtn{display:flex;align-items:center;gap:9rem;height:34rem;padding:0 17rem;border-radius:999rem;background:var(--raised);font-size:13rem;font-weight:500;color:var(--ink);position:relative;cursor:pointer;transition:transform var(--t-btn) var(--ease),background var(--t-btn),box-shadow var(--t-btn);white-space:nowrap}
+.tbtn small{margin-left:auto;font-size:9rem;color:var(--ink2);font-weight:400}
+.tbtn svg{width:13rem;height:13rem;stroke:currentColor;fill:none;stroke-width:2;flex:none}
+.tbtn.pri{font-weight:600}
+.tbtn.f{background:var(--focus);color:var(--dark);box-shadow:0 0 0 2rem var(--bg),0 0 0 3.5rem var(--focus),0 8rem 20rem rgba(0,0,0,.4);transform:translateY(-2rem) scale(1.02)}.tbtn.f small{color:#4A4C5E}
+#tv.rm .tbtn.f,#tv.rm .lcard.f,#tv.rm .srow.f{transform:none}
+.tbtn.dis{color:#6E7186}.tbtn.dis small{color:#6E7186}.tbtn.dis.f{background:#C9C6BF;color:#4A4C5E}
+.tbtn.danger{color:var(--danger)}.tbtn.danger.f{background:var(--danger);color:var(--dark);box-shadow:0 0 0 2rem var(--bg),0 0 0 3.5rem var(--danger)}
+.tbtn.press{transform:scale(.98)}
+/* position-based board (shared by hero, previews and gameplay) */
+.pb{position:relative;width:calc(4*var(--c) + 5*var(--g));height:calc(4*var(--c) + 5*var(--g));background:var(--surface);border-radius:calc(var(--g)*2);box-shadow:inset 0 0 0 1rem rgba(255,255,255,.04),0 18rem 50rem rgba(0,0,0,.45);flex:none}
+.pt,.ps{position:absolute;left:var(--g);top:var(--g);width:var(--c);height:var(--c);transform:translate(calc(var(--x)*(var(--c) + var(--g))),calc(var(--y)*(var(--c) + var(--g))))}
+.pt{display:grid;place-items:center;background:var(--tile);color:var(--dark);font-family:var(--disp);border-radius:calc(var(--c)*.16);font-weight:700;font-size:calc(var(--c)*.44);font-variant-numeric:tabular-nums;box-shadow:inset 0 calc(var(--c)*-.065) 0 rgba(0,0,0,.22);transition:transform var(--t-slide) var(--ease)}
+.pt.r0{background:var(--r1)}.pt.r1{background:var(--r2)}.pt.r2{background:var(--r3)}.pt.r3{background:var(--r4)}
+.ps{border-radius:calc(var(--c)*.16);background:rgba(0,0,0,.18)}
+.ps.hole{background:#0B0C12;box-shadow:inset 0 2rem 6rem rgba(0,0,0,.8),inset 0 0 0 1rem #2E3144}
+.pb.won{box-shadow:0 0 0 2.5rem var(--ok),0 18rem 50rem rgba(0,0,0,.45)}
+/* gameplay tiles */
+.gt{background:none;box-shadow:none}
+.face{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--disp);font-size:23rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--dark);border-radius:14rem;background:var(--tile);box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22);transition:transform var(--t-focus) var(--ease),box-shadow var(--t-focus)}
+.face.r0{background:var(--r1)}.face.r1{background:var(--r2)}.face.r2{background:var(--r3)}.face.r3{background:var(--r4)}
+.gt.sel .face{transform:translateY(-3rem);box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22),0 10rem 18rem rgba(0,0,0,.5)}
+#tv.rm .gt.sel .face{transform:none}
+.face.mv::after{content:'';position:absolute;width:7rem;height:8rem;background:rgba(18,19,28,.45);clip-path:polygon(0 0,100% 50%,0 100%)}
+.gt.sel .face.mv::after{background:var(--dark)}
+.face[data-dir=r]::after{right:6rem;top:calc(50% - 4rem)}
+.face[data-dir=l]::after{left:6rem;top:calc(50% - 4rem);transform:rotate(180deg)}
+.face[data-dir=d]::after{bottom:6rem;left:calc(50% - 3.5rem);transform:rotate(90deg)}
+.face[data-dir=u]::after{top:6rem;left:calc(50% - 3.5rem);transform:rotate(-90deg)}
+.face.shake{animation:shake 240ms linear}
+@keyframes shake{0%,100%{box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22),0 0 0 2rem var(--surface),0 0 0 3.5rem var(--danger)}20%{rotate:-5deg}40%{rotate:4deg}60%{rotate:-3deg}80%{rotate:2deg}}
+#tv.rm .face.shake{animation:pulse 240ms linear}
+@keyframes pulse{50%{box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22),0 0 0 2rem var(--surface),0 0 0 3.5rem var(--danger)}}
+.cur{position:absolute;left:var(--g);top:var(--g);width:var(--c);height:var(--c);border-radius:15rem;box-shadow:0 0 0 2.5rem var(--surface),0 0 0 4.5rem var(--focus);margin-top:-3rem;transform:translate(calc(var(--x)*(var(--c) + var(--g))),calc(var(--y)*(var(--c) + var(--g))));transition:transform var(--t-focus) var(--ease),opacity var(--t-focus);pointer-events:none;z-index:3}
+.cur.off{opacity:0}
+.won .face{animation:win 520ms var(--ease) both;animation-delay:calc(var(--n)*40ms)}
+@keyframes win{40%{transform:translateY(-6rem) scale(1.05)}100%{transform:none}}
+.won .cur{opacity:0}
+/* overlay, dialog, toast */
+#ov{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,10,14,.74);backdrop-filter:blur(3rem);z-index:20}
+#ov.on{display:grid;animation:fadeOnly 200ms both}
+.dlg{width:440rem;background:var(--focus);color:var(--dark);border-radius:22rem;padding:24rem 26rem;box-shadow:0 30rem 80rem rgba(0,0,0,.6)}
+.dlg h2{font-family:var(--disp);font-size:19rem;margin:0 0 8rem;font-weight:700;line-height:1.2}
+.dlg p{font-size:11rem;line-height:1.5;color:#3E4052;margin:0 0 20rem}
+.dlg .row{display:flex;gap:10rem;justify-content:flex-end}.dlg .row .tbtn{min-width:140rem;justify-content:center}
+.dlg .col{display:grid;gap:9rem}
+.dlg.pause{width:340rem;background:var(--raised);color:var(--ink)}.dlg.pause p{color:#C9CBD8}
+.dlg .tbtn{background:#E4E0D8;color:var(--dark)}.dlg .tbtn.f{background:var(--dark);color:var(--focus);box-shadow:0 0 0 2rem var(--focus),0 0 0 3.5rem var(--dark)}.dlg .tbtn.danger{color:#C2402F}.dlg .tbtn.danger.f{background:var(--danger);color:var(--dark);box-shadow:0 0 0 2rem var(--focus),0 0 0 3.5rem var(--dark)}.dlg.pause .tbtn{background:#363A50;color:var(--ink)}.dlg.pause .tbtn.f{background:var(--focus);color:var(--dark);box-shadow:0 0 0 2rem var(--raised),0 0 0 3.5rem var(--focus)}
+.dicon{width:30rem;height:30rem;border-radius:9rem;display:grid;place-items:center;margin-bottom:12rem;background:var(--r4);color:var(--dark)}
+.dicon.w{background:var(--r2);color:var(--dark)}.dicon.g{background:var(--ok);color:var(--dark)}
+.dicon svg{width:16rem;height:16rem;stroke:currentColor;fill:none;stroke-width:2}
+#toast{position:absolute;left:50%;bottom:44rem;transform:translate(-50%,8rem);background:var(--raised);font-weight:500;border-radius:20rem;padding:8rem 18rem;font-size:10rem;opacity:0;transition:opacity 180ms,transform 180ms;z-index:30;box-shadow:0 10rem 30rem rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#safe{position:absolute;inset:27rem 48rem;border:1rem dashed rgba(242,145,127,.7);z-index:40;pointer-events:none;display:none}
+#safe::after{content:'Overscan-safe area · 48 × 27 dp margins';position:absolute;top:-1rem;left:-1rem;background:rgba(242,145,127,.85);color:#111;font-size:8rem;padding:1rem 5rem}
+#safe.on{display:block}
+</style>
+
+<!-- ===================== SCREEN LAYOUTS ===================== -->
+<style>
+/* welcome */
+.wel{display:grid;grid-template-columns:1fr auto;align-items:center;height:100%;gap:40rem;padding-left:24rem}
+.tag{font-size:16rem;color:var(--ink2);margin:14rem 0 22rem}
+.lede{font-size:12rem;line-height:1.55;margin:0 0 30rem;color:#c3cad6}
+/* how to */
+.how{height:100%;display:flex;flex-direction:column;justify-content:center;gap:26rem}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18rem}
+.step{background:var(--surface);border-radius:20rem;padding:20rem;display:grid;gap:14rem;align-content:start}
+.step h3{margin:0;font-size:14rem;font-weight:600}.step p{margin:0;font-size:10rem;color:#c3cad6;line-height:1.5}
+.step .ill{height:118rem;display:grid;place-items:center;background:var(--bg);border-radius:8rem}
+.step .n{font-size:9rem;color:var(--ink2);font-weight:600}
+/* menu */
+.menu{display:grid;grid-template-columns:360rem 1fr;height:100%;gap:30rem;align-items:center}
+.mlist{display:grid;gap:8rem;margin-top:22rem}
+.prog{margin-top:16rem;display:grid;gap:6rem;max-width:300rem}
+.bar{height:6rem;border-radius:6rem;background:var(--raised);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);border-radius:6rem}
+.hero{display:grid;place-items:center;gap:16rem;position:relative}
+/* levels */
+.lv{display:flex;flex-direction:column;height:100%;gap:16rem}
+.lvh{display:flex;align-items:flex-end;gap:16rem}.lvh .r{margin-left:auto;text-align:right}
+.lgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:16rem}
+.lcard{height:118rem;border-radius:18rem;background:var(--surface);padding:12rem 14rem;display:flex;flex-direction:column;justify-content:space-between;transition:transform var(--t-btn) var(--ease),background var(--t-btn),box-shadow var(--t-btn);cursor:pointer;position:relative}
+.lcard .ltop{display:flex;align-items:center;gap:6rem}
+.lcard .n{font-family:var(--disp);font-size:26rem;font-weight:700;line-height:1}
+.lcard .ltop .chip,.lcard .ltop svg{margin-left:auto}
+.lcard .stars{font-size:14rem}
+.lcard .t{font-size:9rem;color:var(--ink2);margin-top:3rem}
+.lcard svg.lk{width:14rem;height:14rem;stroke:var(--muted);fill:none;stroke-width:2}
+.lcard.locked{background:rgba(26,32,41,.5)}.lcard.locked .n{color:var(--muted)}
+.lcard.next{background:var(--t-norm);color:var(--dark)}.lcard.next .t{color:#2E2A45}
+.lcard.f{transform:translateY(-3rem) scale(1.03);box-shadow:0 0 0 2.5rem var(--bg),0 0 0 4.5rem var(--focus),0 10rem 24rem rgba(0,0,0,.45)}
+.lcard.locked.f{background:var(--raised)}
+.lcard.shake{animation:shake 240ms linear}
+.pager{display:flex;align-items:center;gap:10rem}
+.dots{display:flex;gap:6rem}.dots i{width:22rem;height:5rem;border-radius:3rem;background:var(--raised)}.dots i.on{background:var(--focus)}
+.detail{font-size:11rem;min-height:16rem}
+.foot{margin-top:auto;display:flex;gap:22rem;font-size:9rem;color:var(--ink2)}
+/* daily */
+.daily{display:grid;grid-template-columns:1fr auto;gap:40rem;height:100%;align-items:center}
+.kv{display:grid;grid-template-columns:110rem 1fr;gap:8rem 12rem;font-size:11rem;margin:18rem 0}
+.kv dt{color:var(--ink2)}.kv dd{margin:0}
+.card{background:var(--surface);border-radius:20rem;padding:16rem 18rem}
+.btnrow{display:flex;gap:10rem;flex-wrap:wrap}
+.btncol{display:grid;gap:8rem;width:300rem}
+/* game */
+.gh{position:absolute;left:48rem;right:48rem;top:27rem;height:28rem;display:flex;align-items:center;gap:10rem}
+.gh .lvl{font-size:16rem;font-weight:600}.gh .md{margin-left:auto;font-size:10rem;color:var(--ink2)}
+
+.gs{position:absolute;left:48rem;top:64rem;width:190rem;display:grid;gap:9rem}
+.ga{position:absolute;right:48rem;top:64rem;width:190rem;display:grid;gap:9rem}
+.stat{background:var(--surface);border-radius:16rem;padding:10rem 14rem}
+.stat .k{font-size:9rem;color:var(--ink2);display:flex;gap:6rem}.stat .v{font-family:var(--disp);font-size:26rem;font-weight:700;line-height:1.2}
+.stat .s{font-size:9rem;color:var(--ink2)}
+.pace{display:grid;gap:5rem;margin-top:4rem}.pr{display:flex;align-items:center;gap:6rem;font-size:9.5rem}
+.pr .srow-stars{font-size:10rem;width:36rem}.pr em{margin-left:auto;font-style:normal;font-size:8.5rem;color:var(--ink2)}
+.pr.miss{color:var(--muted)}.pr.miss span{text-decoration:line-through}.pr.miss .st.on{fill:var(--muted);stroke:var(--muted)}
+.pr.now em{color:var(--dark);background:var(--ok);border-radius:10rem;padding:1rem 6rem;font-weight:600}
+.gmsg{position:absolute;left:0;right:0;top:466rem;text-align:center;font-size:11rem;color:var(--ink2);display:flex;justify-content:center;align-items:center;gap:6rem}
+.gmsg.warn{color:var(--danger)}.gmsg.info{color:var(--r4)}.gmsg.ok{color:var(--ok)}
+.gmsg svg{width:12rem;height:12rem;stroke:currentColor;fill:none;stroke-width:2}
+.ghint{position:absolute;left:48rem;right:48rem;bottom:27rem;display:flex;justify-content:center;gap:24rem;font-size:9rem;color:var(--ink2)}
+.ga .note{font-size:9rem;color:var(--ink2);padding:2rem 4rem;background:none}
+/* results */
+.res{display:grid;grid-template-columns:1fr auto;gap:40rem;height:100%;align-items:center;padding-left:24rem}
+.big{display:flex;gap:10rem;font-size:46rem;margin:14rem 0 10rem;align-items:flex-end}.big .st:nth-child(2){font-size:1.3em}
+.big .st{animation:pop 300ms var(--ease) both}
+.big .st:nth-child(2){animation-delay:200ms}.big .st:nth-child(3){animation-delay:400ms}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+#tv.rm .big .st{animation-name:fadeOnly}
+.badges{display:flex;gap:8rem;flex-wrap:wrap;min-height:20rem;margin-bottom:16rem}
+.rstats{display:grid;grid-template-columns:repeat(3,150rem);gap:10rem;margin-bottom:12rem}
+.rstats .v{font-size:22rem}
+.advice{font-size:10rem;color:#c3cad6;margin:0 0 20rem}
+/* trans, campaign, settings, stats, off */
+.center{height:100%;display:grid;place-items:center;text-align:center;align-content:center;gap:12rem}
+.trans .h{font-family:var(--disp);font-size:44rem;font-weight:700;letter-spacing:-.01em}
+.trans .ln{width:120rem;height:5rem;border-radius:5rem;background:var(--raised);overflow:hidden;margin:6rem auto 0}.trans .ln i{display:block;height:100%;background:var(--focus);animation:grow 900ms linear both}
+#tv.rm .trans .ln i{animation-duration:600ms}
+@keyframes grow{from{width:0}to{width:100%}}
+.camp .row4{display:grid;grid-template-columns:repeat(4,150rem);gap:10rem;margin:16rem 0 22rem}
+.set{display:grid;grid-template-columns:560rem 1fr;gap:34rem;height:100%}
+.slist{display:grid;gap:8rem;align-content:start;margin-top:18rem}
+.srow{display:flex;align-items:center;gap:16rem;min-height:44rem;padding:6rem 16rem;border-radius:16rem;background:var(--surface);transition:transform var(--t-btn) var(--ease),background var(--t-btn),box-shadow var(--t-btn);cursor:pointer}
+.srow .lab{font-size:12rem;font-weight:500}.srow .d{font-size:9rem;color:var(--ink2)}
+.srow.f{background:var(--raised);box-shadow:0 0 0 2rem var(--bg),0 0 0 3.5rem var(--focus);transform:scale(1.02)}
+#tv.rm .srow.f{transform:none}
+.srow.dim .lab{color:var(--ink2)}
+.srow.danger .lab{color:var(--danger)}
+.sw{margin-left:auto;display:flex;align-items:center;gap:8rem;font-size:10rem;color:var(--ink2)}
+.sw b{font-weight:600;width:22rem;text-align:right}
+.pill{width:30rem;height:17rem;border-radius:9rem;background:#3A3D52;position:relative;transition:background var(--t-btn)}
+.pill::after{content:'';position:absolute;top:2.5rem;left:2.5rem;width:12rem;height:12rem;border-radius:50%;background:var(--ink2);transition:transform var(--t-btn),background var(--t-btn)}
+.srow.on .pill{background:var(--ok)}.srow.on .pill::after{transform:translateX(13rem);background:#fff}.srow.on .sw b{color:var(--ink)}
+.chev{margin-left:auto;color:var(--ink2);font-size:14rem}
+.note{font-size:9.5rem;line-height:1.45;border-radius:12rem;padding:9rem 12rem;background:var(--r2);color:var(--dark)}
+.stg{display:grid;grid-template-columns:repeat(3,1fr);gap:10rem;margin:16rem 0}
+.trow{display:grid;grid-template-columns:110rem 70rem 1fr 80rem;gap:12rem;align-items:center;font-size:10rem;padding:6rem 0;border-bottom:1rem solid #1f2631}
+.blk{position:absolute;inset:0;background:#000;display:grid;place-items:center;text-align:center;color:#59606c;font-size:10rem;z-index:25}
+</style>
+
+<style>
+/* ===== Night newsstand screen layouts (v2, from the canvas) ===== */
+.hfoot{display:flex;gap:21rem;font-size:10.5rem;color:var(--ink2)}
+.tchip{border-radius:999rem;padding:5rem 11rem;font-size:10.5rem;font-weight:600;white-space:nowrap}
+/* welcome + how to */
+.wl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:42rem;align-items:center;height:100%;padding-left:6rem}
+.wh{margin:0;font-family:var(--disp);font-size:48rem;line-height:1.02;font-weight:700}
+.wsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9rem}
+.wstep{border-radius:15rem;padding:12rem 13rem;color:var(--dark);display:flex;flex-direction:column;gap:4rem}
+.wstep b{font-family:var(--disp);font-size:19rem}.wstep strong{font-size:12rem}.wstep span{font-size:10.5rem;line-height:1.35}
+.tilt{transform:rotate(-3deg)}.tiltr{transform:rotate(3deg)}
+.tilt .pb,.tiltr .pb{border-radius:26rem;box-shadow:0 30rem 60rem rgba(0,0,0,.5)}
+.how2{display:flex;flex-direction:column;justify-content:center;gap:20rem;height:100%}
+.hsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13rem}
+.hstep{border-radius:20rem;padding:15rem;color:var(--dark);display:flex;flex-direction:column;gap:8rem}
+.hstep b{font-family:var(--disp);font-size:17rem}.hstep span{font-size:11.5rem;line-height:1.45}
+.ill2{height:96rem;border-radius:14rem;background:var(--dark);display:grid;place-items:center;color:var(--star)}
+.ill2 .st.on{fill:var(--star);stroke:var(--star)}
+/* hub */
+.hub{display:flex;flex-direction:column;height:100%;gap:18rem}
+.hhead{display:flex;align-items:center}.hhead .logo b{font-size:22rem}.hhead .lmark{grid-template-columns:repeat(2,11rem)}.hhead .lmark i{width:11rem;height:11rem}
+.hchip{background:var(--surface);border-radius:999rem;padding:6rem 12rem;font-size:12rem;font-weight:600}
+.hubgrid{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18rem;min-height:0}
+.dhero{background:var(--daily);color:var(--dark);border-radius:22rem;padding:24rem 26rem;display:flex;gap:20rem;align-items:center;cursor:pointer;transition:transform var(--t-btn) var(--ease),box-shadow var(--t-btn)}
+.dhero h2{font-family:var(--disp);font-size:40rem;line-height:1;margin:0;font-weight:700}
+.dhero .pb{background:var(--dark);box-shadow:none}
+.week{display:flex;gap:6rem;margin-top:4rem}.week div{display:flex;flex-direction:column;align-items:center;gap:4rem;font-size:9.5rem;font-weight:600}
+.week span{width:22rem;height:22rem;border-radius:50%;display:grid;place-items:center;font-size:10rem;background:rgba(18,19,28,.15);color:var(--daily)}
+.week span.d{background:var(--dark)}.week span.t{box-shadow:0 0 0 2rem var(--dark)}
+.dcta{align-self:flex-start;margin-top:8rem;background:var(--dark);color:var(--ink);border-radius:999rem;padding:11rem 20rem;font-size:14rem;font-weight:600}
+.hcards{display:flex;flex-direction:column;gap:10rem}
+.hcard{flex:1;display:flex;align-items:center;gap:13rem;padding:0 18rem;border-radius:16rem;background:var(--surface);cursor:pointer;transition:transform var(--t-btn) var(--ease),box-shadow var(--t-btn)}
+.hcard .ic{width:39rem;height:39rem;border-radius:10rem;display:grid;place-items:center;font-family:var(--disp);font-weight:700;font-size:16rem;color:var(--dark);flex:none}
+.hcard b{display:block;font-size:16rem;font-weight:600}.hcard small{font-size:11rem;color:var(--ink2)}
+.hcard .ch{margin-left:auto;font-size:19rem;color:var(--ink2)}
+.hcard.pri{background:var(--accent);color:var(--dark)}.hcard.pri small,.hcard.pri .ch{color:#22264A}
+.dhero.f,.hcard.f,.scard.f{box-shadow:0 0 0 3rem var(--bg),0 0 0 5.5rem var(--focus),0 10rem 22rem rgba(0,0,0,.45);transform:translateY(-2rem)}
+#tv.rm .dhero.f,#tv.rm .hcard.f,#tv.rm .scard.f,#tv.rm .lnode.f .sq{transform:none}
+/* levels path */
+.lp{display:flex;flex-direction:column;height:100%;gap:15rem}
+.lphead{display:flex;align-items:flex-end;gap:14rem}
+.chaps{display:flex;gap:12rem}
+.chap{flex:1;border-radius:16rem;padding:12rem 16rem;display:flex;flex-direction:column;gap:1rem}
+.chap small{font-size:10.5rem;font-weight:600}.chap b{font-family:var(--disp);font-size:19rem}.chap span{font-size:10.5rem}
+.path{position:relative;flex:1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:10rem;align-items:center}
+.path::before{content:'';position:absolute;left:15rem;right:15rem;top:50%;border-top:3rem dotted #34374B}
+.lnode{position:relative;display:flex;flex-direction:column;align-items:center;gap:7rem;cursor:pointer}
+.lnode .sq{width:66rem;height:66rem;border-radius:15rem;display:grid;place-items:center;font-family:var(--disp);font-weight:700;font-size:24rem;color:var(--dark);box-shadow:inset 0 -4.5rem 0 rgba(0,0,0,.22);transition:transform var(--t-btn) var(--ease),box-shadow var(--t-btn)}
+.lnode.locked .sq{background:var(--surface);color:#5A5D72;box-shadow:inset 0 0 0 1.5rem #2E3144}
+.lnode .lb{font-size:11rem;min-height:15rem;letter-spacing:1rem;font-weight:600}
+.lnode.next .sq{animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+.lnode.f .sq{animation:none;box-shadow:inset 0 -4.5rem 0 rgba(0,0,0,.22),0 0 0 3.5rem var(--bg),0 0 0 6.5rem var(--focus),0 12rem 22rem rgba(0,0,0,.5);transform:scale(1.1)}
+.lnode.locked.f .sq{box-shadow:inset 0 0 0 1.5rem #2E3144,0 0 0 3.5rem var(--bg),0 0 0 6.5rem var(--focus)}
+.lnode.shake .sq{animation:shake 240ms linear}
+.ldet{background:var(--surface);border-radius:16rem;padding:12rem 18rem;display:flex;align-items:center;gap:16rem;min-height:66rem}
+.dsq{width:42rem;height:42rem;border-radius:10rem;display:grid;place-items:center;font-family:var(--disp);font-weight:700;font-size:18rem;flex:none}
+.okpill{margin-left:auto;background:var(--focus);color:var(--dark);border-radius:999rem;padding:10rem 19rem;font-size:13.5rem;font-weight:600}
+/* daily */
+.dy{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.dyl{background:var(--daily);color:var(--dark);padding:34rem 40rem 28rem 48rem;display:flex;flex-direction:column;gap:11rem}
+.dyl h1{font-family:var(--disp);font-size:54rem;line-height:1;margin:0;font-weight:700}
+.dyl .pb{background:var(--dark);box-shadow:none}
+.dyr{padding:34rem 48rem 28rem 36rem;display:flex;flex-direction:column;gap:12rem}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6rem;text-align:center;font-size:10.5rem;color:var(--ink2)}
+.cal i{height:31rem;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12rem;font-weight:600;background:var(--surface);color:var(--ink)}
+.cal i.s{background:var(--daily);color:var(--dark)}.cal i.t{background:none;box-shadow:inset 0 0 0 2.5rem var(--daily)}.cal i.fu{color:#4A4D61}.cal i.x{background:none}
+.dchip{background:rgba(18,19,28,.12);border-radius:999rem;padding:6rem 11rem;font-size:12rem;font-weight:600;white-space:nowrap}
+.onclr .tbtn{background:rgba(18,19,28,.14);color:var(--dark)}.onclr .tbtn small{color:#3A3B48}
+.onclr .tbtn.f{background:var(--dark);color:var(--ink);box-shadow:0 0 0 2rem var(--clr),0 0 0 3.5rem var(--dark),0 8rem 20rem rgba(0,0,0,.3)}.onclr .tbtn.f small{color:#C9CBD8}
+/* game */
+.gm{display:flex;flex-direction:column;height:100%;gap:10rem;margin-top:-3rem}
+.gtop{display:flex;align-items:center;gap:9rem}.gtop h1{font-family:var(--disp);font-size:21rem;margin:0;font-weight:700}
+.gpill{background:var(--surface);border-radius:999rem;padding:7rem 14rem;font-size:13.5rem;font-weight:600;white-space:nowrap}
+.gpill em{font-style:normal;color:var(--ink2);font-weight:500;margin-right:4rem;font-size:12rem}.gpill b{font-family:var(--disp)}
+.gmain{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:27rem;align-items:center;min-height:0}
+.gside{display:flex;flex-direction:column;gap:9rem}
+.gcard{background:var(--surface);border-radius:16rem;padding:13rem 15rem;display:flex;flex-direction:column;gap:7rem}
+.prow{display:flex;align-items:center;gap:7rem;font-size:12rem}.prow .ps3{color:var(--star);letter-spacing:1rem;width:36rem}.prow.miss .ps3{color:var(--muted)}.prow.miss span:nth-child(2){text-decoration:line-through;color:var(--muted)}
+.prow em{margin-left:auto;font-style:normal;font-size:9.5rem;font-weight:600;border-radius:999rem;padding:2rem 8rem}
+.prow em.okc{background:var(--ok);color:var(--dark)}.prow em.misc{background:var(--danger);color:var(--dark)}
+.paceb{height:7rem;border-radius:999rem;background:var(--raised);overflow:hidden}.paceb i{display:block;height:100%;border-radius:999rem;transition:width var(--t-slide)}
+.bframe{border-radius:30rem;padding:12rem}
+.bframe .pb{border-radius:22rem}
+.gfoot{display:flex;justify-content:center;align-items:center;gap:22rem;font-size:11rem;color:var(--ink2);min-height:18rem}
+.gfoot .gmsg{position:static;color:var(--ink);font-size:11.5rem}
+.gfoot .gmsg.warn{color:var(--danger)}.gfoot .gmsg.info{color:var(--r4)}.gfoot .gmsg.ok{color:var(--ok)}
+/* results */
+.rs{position:absolute;inset:0;padding:34rem 48rem 28rem 60rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40rem;align-items:center;overflow:hidden;color:var(--dark)}
+.rh{margin:0;font-family:var(--disp);font-size:44rem;line-height:1;font-weight:700}
+.rbadge{background:var(--dark);color:var(--ink);border-radius:999rem;padding:5rem 12rem;font-size:11.5rem;font-weight:600}
+.rstars{margin:2rem 0}.rstars .st{width:50rem;height:50rem;stroke:var(--dark);stroke-width:1.6;fill:rgba(18,19,28,.16)}.rstars .st:nth-child(2){width:70rem;height:70rem}.rstars .st.on{fill:var(--star);stroke:var(--dark)}
+.rcards{display:grid;grid-template-columns:repeat(3,118rem);gap:9rem}
+.rcard{background:var(--ink);border-radius:15rem;padding:10rem 12rem;display:flex;flex-direction:column}.rcard small{font-size:10.5rem;font-weight:600;color:#55566A}.rcard b{font-family:var(--disp);font-size:25rem;line-height:1.15}.rcard span{font-size:9.5rem;color:#55566A}
+.bit{position:absolute;border-radius:4rem}
+.rs .pb{background:var(--dark)}
+/* chapter card, campaign */
+.tr{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:9rem;text-align:center;color:var(--dark)}
+.tr .h{font-family:var(--disp);font-size:66rem;font-weight:700;line-height:1}
+.tr.trans .ln{background:rgba(18,19,28,.2)}.tr.trans .ln i{background:var(--dark)}
+.cp{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:15rem}
+.badgerow{display:flex;gap:12rem}
+.cbadge{width:112rem;height:112rem;border-radius:22rem;color:var(--dark);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2rem;box-shadow:inset 0 -6rem 0 rgba(0,0,0,.2)}
+.cbadge b{font-family:var(--disp);font-size:28rem}.cbadge span{font-size:12.5rem;font-weight:600}.cbadge small{font-size:10.5rem}
+.cstats{display:flex;gap:9rem}.cstat{background:var(--surface);border-radius:15rem;padding:10rem 20rem}.cstat b{display:block;font-family:var(--disp);font-size:25rem}.cstat small{font-size:10.5rem;color:var(--ink2)}
+/* settings */
+.setg{display:flex;flex-direction:column;height:100%;gap:16rem}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10rem}
+.scard{display:flex;align-items:center;gap:13rem;padding:14rem 16rem;border-radius:18rem;background:var(--surface);cursor:pointer;transition:transform var(--t-btn) var(--ease),box-shadow var(--t-btn),background var(--t-btn)}
+.scard.f{background:var(--raised)}
+.scard .ic{width:43rem;height:43rem;border-radius:12rem;display:grid;place-items:center;font-family:var(--disp);font-weight:700;font-size:18rem;color:var(--dark);flex:none}
+.scard b{display:block;font-size:15.5rem;font-weight:600}.scard small{font-size:11rem;color:var(--ink2)}
+.val{margin-left:auto;border-radius:999rem;padding:6rem 13rem;font-size:12.5rem;font-weight:700;background:var(--raised);color:var(--ink2)}.scard.f .val:not(.on):not(.go){background:#3A3D52}
+.val.on{background:var(--ok);color:var(--dark)}.val.go{background:none;font-size:17rem;padding:0 4rem}
+.scard.dim b{color:var(--ink2)}.scard.danger b{color:#FF9A8E}
+.about{margin-top:auto;display:flex;align-items:center;gap:12rem;background:var(--surface);border-radius:18rem;padding:13rem 16rem;font-size:12rem}
+.about .lmark{grid-template-columns:repeat(2,10rem)}.about .lmark i{width:10rem;height:10rem}
+/* progress */
+.stx{display:flex;flex-direction:column;height:100%;gap:16rem}
+.sts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10rem}
+.stile{border-radius:20rem;padding:14rem 16rem;color:var(--dark);box-shadow:inset 0 -5rem 0 rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2rem}
+.stile small{font-size:11rem;font-weight:600}.stile b{font-family:var(--disp);font-size:32rem;line-height:1.05}.stile span{font-size:10.5rem}
+.chs{background:var(--surface);border-radius:20rem;padding:14rem 20rem;display:flex;flex-direction:column;gap:9rem}
+.chr{display:grid;grid-template-columns:112rem minmax(0,1fr) 112rem;gap:13rem;align-items:center;font-size:12.5rem}
+.chr .bar i{border-radius:999rem}
+</style>
+
+<!-- ===================== SHELL LAYOUT ===================== -->
+<style>
+.proto.on{display:grid;grid-template-columns:minmax(0,1fr) 310px;height:calc(100vh - 66px)}
+.stagewrap{display:flex;flex-direction:column;padding:18px;gap:10px;min-height:420px}
+#fit{position:relative;flex:1;min-height:300px}
+.sbar{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);align-items:center}
+.sbar b{color:var(--ink);font-weight:500}
+.panel{overflow:auto;border-left:1px solid var(--line);padding:16px;display:grid;gap:18px;align-content:start;background:#0d1015;font-size:13px}
+.panel h4{margin:0 0 8px;font-size:12px;color:var(--ink2);font-weight:500}
+.remote{background:#151a22;border-radius:26px;padding:16px;display:grid;gap:12px;justify-items:center;box-shadow:inset 0 0 0 1px #222a35}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:2px;background:#0b0e13;border-radius:50%;padding:12px}
+.dpad button,.rk{background:#1e2530;border:0;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;border-radius:10px;transition:background .1s,transform .1s}
+.dpad button:hover,.rk:hover{background:#28303d}
+.dpad .ok{border-radius:50%;background:#2a3342}
+.dpad button.hit,.rk.hit{background:var(--accent);color:#0b0e13;transform:scale(.94)}
+.rk{width:100%;height:44px;border-radius:22px;font-size:13px}
+.keys{margin:0;color:var(--ink2);font-size:12px;text-align:center}
+.shell select,.shell .sb{width:100%;background:#151a22;color:var(--ink);border:1px solid #2a3240;border-radius:8px;font:14px Inter,sans-serif;padding:9px 10px;min-height:40px}
+.sb{cursor:pointer;text-align:left}.sb:hover{background:#1b212b}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg{display:flex;background:#151a22;border-radius:8px;padding:3px;grid-column:1/-1}.seg button{flex:1;background:none;border:0;color:var(--ink2);padding:8px;border-radius:6px;cursor:pointer;font:500 13px Inter,sans-serif}.seg button.on{background:var(--sel);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;grid-column:1/-1;color:var(--ink2);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--accent)}
+#log{list-style:none;margin:0;padding:0;font-size:12px;color:var(--ink2);max-height:190px;overflow:auto;display:grid;gap:3px}
+#log li b{color:var(--ink);font-weight:500}
+.saved{font-size:12px;color:var(--ink2);background:#151a22;border-radius:8px;padding:8px 10px}
+.flowbox ol{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px}
+.flowbox li{font-size:12px;padding:3px 8px;border-radius:12px;background:#151a22;color:var(--ink2)}
+.flowbox li.on{background:var(--accent);color:#0b0e13}
+@media(max-width:980px){.proto.on{grid-template-columns:1fr;height:auto}.panel{border-left:0;border-top:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}#fit{min-height:56vw}}
+</style>
+
+<main>
+<section class="tab on proto shell" id="proto">
+  <div class="stagewrap">
+    <div id="fit"><div id="tv" class="tvf"><div class="scr" id="scr"></div><div id="ov" role="dialog" aria-modal="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="safe"></div></div></div>
+    <div class="sbar"><span>Screen: <b id="cur-screen">—</b></span><span id="res-info"></span><span>Remote-first: every action works with the six remote keys.</span></div>
+  </div>
+  <aside class="panel">
+    <div>
+      <h4>TV remote</h4>
+      <div class="remote">
+        <div class="dpad">
+          <span></span><button data-k="up" aria-label="Up">▲</button><span></span>
+          <button data-k="left" aria-label="Left">◀</button><button data-k="ok" class="ok">OK</button><button data-k="right" aria-label="Right">▶</button>
+          <span></span><button data-k="down" aria-label="Down">▼</button><span></span>
+        </div>
+        <button class="rk" data-k="back">↩ Back</button>
+        <p class="keys">Keyboard: arrow keys · Enter or Space = OK · Esc or Backspace = Back</p>
+      </div>
+    </div>
+    <div>
+      <h4>Design review · jump to a screen or state</h4>
+      <select id="scen" aria-label="Jump to screen or state"></select>
+    </div>
+    <div class="flowbox" id="flowbox" hidden><h4 id="flowname">Flow</h4><ol id="flowsteps"></ol></div>
+    <div>
+      <h4>Review tools (not part of the game)</h4>
+      <div class="tools">
+        <div class="seg" id="resseg"><button data-r="1080" class="on">1920 × 1080</button><button data-r="720">1280 × 720</button></div>
+        <label class="chk"><input type="checkbox" id="t-safe"> Show overscan-safe area</label>
+        <label class="chk"><input type="checkbox" id="t-noaudio"> Simulate no audio output</label>
+        <button class="sb" id="t-sleep">Simulate TV sleep</button>
+        <button class="sb" id="t-near">Near-solve board</button>
+        <button class="sb" id="t-bg">Background the app</button>
+        <button class="sb" id="t-reset">Reset prototype</button>
+      </div>
+    </div>
+    <div><h4>Local storage (simulated)</h4><div class="saved" id="saved">—</div></div>
+    <div><h4>Event log</h4><ul id="log"></ul></div>
+  </aside>
+</section>
+
+<!-- ===================== DOC TABS (shared styles) ===================== -->
+<style>
+.doc{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+.doc h2{font-size:34px;line-height:1.1;margin:8px 0 10px;letter-spacing:-.01em}
+.doc h3{font-size:20px;margin:40px 0 12px}
+.doc p.lead{font-size:17px;color:#c3cad6;max-width:70ch;margin:0 0 8px}
+.doc p{max-width:75ch}
+.doc table{width:100%;border-collapse:collapse;font-size:14px}
+.doc th{text-align:left;color:var(--ink2);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+.doc td{padding:9px 10px;border-bottom:1px solid #1a2029;vertical-align:top}
+.doc td code,.doc p code,.doc li code{background:#161b23;padding:1px 6px;border-radius:4px;font-size:13px}
+.pv{background:#161b23;border:1px solid #2a3240;color:var(--accent);border-radius:6px;padding:5px 10px;font:500 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;min-height:32px}
+.pv:hover{background:#1c2230}
+.grp td{background:#12161c;color:var(--accent);font-weight:600;font-size:13px}
+.sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.swc{border-radius:12px;overflow:hidden;background:#12161c;border:1px solid var(--line)}
+.swc .c{height:78px}
+.swc div.t{padding:10px 12px;font-size:13px}.swc b{display:block;font-size:14px}.swc span{color:var(--ink2)}
+.samples{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:22px;border:1px solid var(--line)}
+.samples figure{margin:0;display:grid;gap:8px;justify-items:start}
+.samples figcaption{font-size:12px;color:var(--ink2);max-width:170px}
+.z{zoom:.5}.z figcaption{font-size:24px;max-width:340px;line-height:1.35}
+.flowrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+.flowrow span{background:#161b23;border:1px solid #2a3240;border-radius:16px;padding:4px 11px;font-size:13px}
+.flowrow i{color:var(--ink2);font-style:normal}
+.fcard{background:#12161c;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.fcard h4{margin:0;font-size:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fcard h4 .pv{margin-left:auto}
+.qs{display:grid;gap:10px;counter-reset:q}
+.qs div{background:#12161c;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.qs b{color:var(--ink)}
+.mx td{text-align:center}.mx td:first-child{text-align:left}
+.yy{color:var(--ok)}.na{color:var(--muted)}
+.scroll{overflow-x:auto}
+.toc{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 0}
+.toc a{color:var(--accent);font-size:13px;background:#12161c;border:1px solid var(--line);padding:5px 10px;border-radius:14px;text-decoration:none}
+@media(max-width:600px){.doc h2{font-size:27px}.doc table{font-size:13px}}
+</style>
+
+<!-- ===================== DESIGN SYSTEM ===================== -->
+<section class="tab doc shell" id="ds">
+  <h2>SHIFT design system · Night newsstand</h2>
+  <p class="lead">Flat, bright colour blocks on an ink ground, like a daily-puzzle hub. Colour always means something: a tile's home row, a mode or a difficulty tier. Focus is a white ring and a lift, never colour alone. Sizes are in dp on Android TV's 960 × 540 dp canvas (1 dp = 2 px at 1080p, 1.33 px at 720p).</p>
+  <div class="toc"><a href="#ds-color">Color</a><a href="#ds-type">Type</a><a href="#ds-space">Spacing &amp; grid</a><a href="#ds-tiles">Tiles</a><a href="#ds-buttons">Buttons &amp; focus</a><a href="#ds-cards">Cards, toggles, dialogs</a><a href="#ds-motion">Motion</a></div>
+
+  <h3 id="ds-color">Color tokens</h3>
+  <div class="sw-grid" id="swatches"></div>
+  <p style="color:var(--ink2);font-size:13px;margin-top:10px">Contrast is approximate (WCAG relative luminance). Numbers on tiles are always dark ink on colour. Coral doubles as the danger colour for Reset progress.</p>
+
+  <h3 id="ds-type">Typography · Space Grotesk for display and numbers, Inter for words (both OFL) · tabular figures</h3>
+  <div class="scroll"><table><thead><tr><th>Role</th><th>Size dp</th><th>px @1080</th><th>px @720</th><th>Weight</th><th>Used for</th></tr></thead><tbody id="typetable"></tbody></table></div>
+
+  <h3 id="ds-space">Spacing, grid and safe area</h3>
+  <div class="scroll"><table><thead><tr><th>Token</th><th>Value</th><th>Use</th></tr></thead><tbody>
+    <tr><td>space-1 … space-7</td><td>4 · 8 · 12 · 16 · 24 · 32 · 48 dp</td><td>All gaps snap to a 4 dp base grid</td></tr>
+    <tr><td>Safe area</td><td>48 dp left/right · 27 dp top/bottom</td><td>Overscan margin (5%); no text or focusable item outside it</td></tr>
+    <tr><td>Columns</td><td>Gameplay 190 · 392 · 190 dp; Main menu 360 + art; Levels 5 × 1fr, 16 dp gutters</td><td>Board always centered on the canvas midline</td></tr>
+    <tr><td>Radius</td><td>Tile 14 · Card 16–20 · Dialog 22 · Board 16 dp · Buttons and chips pill</td><td>Rounder than v1 for a friendlier feel; tile radius 14 dp needs sign-off against the product spec's 8–12 px</td></tr>
+    <tr><td>Elevation</td><td>Tile bottom lip inset 0 −5 dp / 22% · Focus lift 0 8–10 dp shadow · Dialog 0 30 80 / 60%</td><td>Tiles look raised; no glows except the mint solved ring</td></tr>
+  </tbody></table></div>
+
+  <h3 id="ds-tiles">Tile component · all states</h3>
+  <div class="samples tvf" id="tilesamples"></div>
+
+  <h3 id="ds-buttons">Buttons and focus</h3>
+  <div class="samples tvf" id="btnsamples"></div>
+  <p style="font-size:14px;color:#c3cad6">Focus is always three cues at once: a white ring with a gap (1.5 dp ring after a 2 dp gap), a cream fill with dark text, and a 2–3 dp lift. Under reduced motion the lift is dropped; the ring and fill remain. Disabled actions stay focusable so the D-pad path never changes, and they explain themselves when pressed.</p>
+
+  <h3 id="ds-cards">Level cards, toggles, dialogs, toast</h3>
+  <div class="samples tvf" id="cardsamples"></div>
+
+  <h3 id="ds-motion">Motion</h3>
+  <div class="scroll"><table><thead><tr><th>Event</th><th>Full motion</th><th>Reduced motion</th><th>Animations off</th></tr></thead><tbody id="motiontable"></tbody></table></div>
+</section>
+
+<!-- ===================== INVENTORY ===================== -->
+<section class="tab doc shell" id="inv">
+  <h2>Screen inventory and state matrix</h2>
+  <p class="lead">All 60 requested screens and states, grouped. Visually identical states are consolidated onto one screen but each keeps its own behavior and preview. Preview opens the prototype in that exact state.</p>
+  <h3>State matrix · which states apply to each screen</h3>
+  <div class="scroll"><table class="mx"><thead><tr><th>Screen</th><th>Default</th><th>Focus</th><th>Interactive</th><th>Empty</th><th>Error / exception</th><th>Loading / transition</th><th>Confirmation</th></tr></thead><tbody id="matrix"></tbody></table></div>
+  <h3>All screens and states</h3>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Screen / state</th><th>Design and behavior</th><th></th></tr></thead><tbody id="invtable"></tbody></table></div>
+</section>
+
+<!-- ===================== FLOWS ===================== -->
+<section class="tab doc shell" id="flows">
+  <h2>User flows</h2>
+  <p class="lead">Nine connected flows, all playable. Start one and the side panel tracks your position as you move through it with the remote.</p>
+  <div id="flowlist" style="margin-top:20px"></div>
+  <h3>Navigation and Back map</h3>
+  <div class="scroll"><table><thead><tr><th>Screen</th><th>OK leads to</th><th>Back does</th><th>Default focus</th></tr></thead><tbody id="navmap"></tbody></table></div>
+</section>
+
+<!-- ===================== EDGE CASES ===================== -->
+<section class="tab doc shell" id="edge">
+  <h2>Edge-case coverage</h2>
+  <p class="lead">There is no losing state: every generated board is solvable. The unhappy paths are interruptions, invalid input, abandoned games and destructive choices. Each one below has a defined response and a preview.</p>
+  <div class="scroll" style="margin-top:20px"><table><thead><tr><th>Case</th><th>How SHIFT handles it</th><th></th></tr></thead><tbody id="edgetable"></tbody></table></div>
+</section>
+
+<!-- ===================== HANDOFF ===================== -->
+<section class="tab doc shell" id="hand">
+  <h2>Design handoff for Android implementation</h2>
+  <p class="lead">Build to these numbers in dp and sp. The prototype's code is a behavioral reference only; the Kotlin engine follows the product spec.</p>
+  <div class="toc"><a href="#h-q">Decisions needing approval</a><a href="#h-dim">Dimensions</a><a href="#h-int">Interaction</a><a href="#h-anim">Timing</a><a href="#h-trans">Transitions</a><a href="#h-state">Persistence</a><a href="#h-copy">Empty &amp; error copy</a></div>
+
+  <h3 id="h-q">Decisions that need your approval</h3>
+  <p>These were not settled by the product spec. The prototype implements the recommendation in each case so you can judge it in use.</p>
+  <div class="qs" id="questions"></div>
+
+  <h3 id="h-dim">Screen and component dimensions</h3>
+  <div class="scroll"><table><thead><tr><th>Element</th><th>Size (dp)</th><th>Notes</th></tr></thead><tbody id="dimtable"></tbody></table></div>
+
+  <h3 id="h-int">Interaction and focus behavior</h3>
+  <div class="scroll"><table><thead><tr><th>Rule</th><th>Behavior</th></tr></thead><tbody id="inttable"></tbody></table></div>
+
+  <h3 id="h-anim">Animation durations and input timing</h3>
+  <p>See the motion table in the Design system tab for the full list. Implementation notes: one shared <code>MotionSpec</code> object selected from Settings (full / reduced / off); default reduced motion follows the TV's accessibility "Remove animations" setting on first launch.</p>
+  <div class="scroll"><table><thead><tr><th>Input situation</th><th>Rule</th></tr></thead><tbody id="timetable"></tbody></table></div>
+
+  <h3 id="h-trans">Screen transitions</h3>
+  <div class="scroll"><table><thead><tr><th>From → to</th><th>Transition</th></tr></thead><tbody id="transtable"></tbody></table></div>
+
+  <h3 id="h-state">What must persist to restore a game exactly</h3>
+  <div class="scroll"><table><thead><tr><th>Field</th><th>Why</th></tr></thead><tbody id="persisttable"></tbody></table></div>
+
+  <h3 id="h-copy">Empty and error state copy</h3>
+  <div class="scroll"><table><thead><tr><th>State</th><th>Title</th><th>Body / action</th></tr></thead><tbody id="copytable"></tbody></table></div>
+</section>
+</main>
+
+<script>
+{
+/* ======================================================================
+   SHIFT prototype — behavior reference. Domain rules mirror the product spec.
+   ====================================================================== */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* ---------------- Domain: board, generator, scoring ---------------- */
+const SOLVED=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0];
+const TIERS=[{a:1,b:5,n:'Beginner',d:[8,15]},{a:6,b:10,n:'Easy',d:[16,25]},{a:11,b:20,n:'Normal',d:[26,40]},{a:21,b:35,n:'Advanced',d:[41,60]},{a:36,b:50,n:'Expert',d:[61,90]}];
+const tier=l=>TIERS.find(t=>l>=t.a&&l<=t.b);
+const depthOf=l=>{const t=tier(l);return Math.round(t.d[0]+(t.d[1]-t.d[0])*(l-t.a)/Math.max(1,t.b-t.a))};
+const rng=s=>()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+const nb=i=>{const r=i>>2,c=i&3,o=[];if(r>0)o.push(i-4);if(r<3)o.push(i+4);if(c>0)o.push(i-1);if(c<3)o.push(i+1);return o};
+const isSolved=b=>b.every((v,i)=>v===SOLVED[i]);
+function generate(seed,depth){const R=rng(seed>>>0),b=SOLVED.slice();let e=15,prev=-1;
+  for(let k=0;k<depth||isSolved(b);k++){let o=nb(e).filter(x=>x!==prev);if(!o.length)o=nb(e);const p=o[Math.floor(R()*o.length)];b[e]=b[p];b[p]=0;prev=e;e=p}
+  return b}
+const manhattan=b=>b.reduce((s,v,i)=>v?s+Math.abs((i>>2)-((v-1)>>2))+Math.abs((i&3)-((v-1)&3)):s,0);
+/* Integer rule: 3★ when 4M ≤ 5D, 2★ when 4M ≤ 7D (exactly M ≤ 1.25D / 1.75D, no floats) */
+const starsFor=(m,D)=>4*m<=5*D?3:4*m<=7*D?2:1;
+const t3=D=>Math.floor(5*D/4),t2=D=>Math.floor(7*D/4);
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const todayUTC=()=>new Date().toISOString().slice(0,10); /* Daily is defined on the UTC date by spec */
+const dailySeed=()=>Number(todayUTC().replace(/-/g,''))*31+7;
+const DAILY_DEPTH=36;
+const dateLabel=()=>new Date(todayUTC()+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const LV={};const lv=l=>LV[l]||(LV[l]=(()=>{const b=generate(l*7919+13,depthOf(l));return{b,D:manhattan(b)}})());
+let DLY=null;const daily=()=>{const d=todayUTC();if(!DLY||DLY.d!==d){const b=generate(dailySeed(),DAILY_DEPTH);DLY={d,b,D:manhattan(b)}}return DLY};
+
+/* ---------------- Icons ---------------- */
+const STARP='M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z';
+const star=on=>`<svg viewBox="0 0 24 24" class="st ${on?'on':''}" aria-hidden="true"><path d="${STARP}"/></svg>`;
+const stars=(n,max=3)=>`<span class="srow-stars" aria-label="${n} of ${max} stars">${[1,2,3].map(i=>star(i<=n)).join('')}</span>`;
+const I={
+ undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
+ restart:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>',
+ pause:'<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
+ play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',
+ home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
+ grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+ cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ chart:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
+ lock:'<svg viewBox="0 0 24 24" class="lk"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>',
+ info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+ warn:'<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+ check:'<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+ restore:'<svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+ up:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'
+};
+const ARROW={u:'▲',d:'▼',l:'◀',r:'▶'},DIRS={'-4':'u','4':'d','-1':'l','1':'r'};
+const kc=t=>`<span class="kc">${t}</span>`;
+const logo=()=>`<div class="logo"><span class="lmark"><i></i><i></i><i class="a"></i><i class="e"></i></span><b>SHIFT</b></div>`;
+const posBoard=(b,c,g,cls='',id='')=>`<div class="pb ${cls}" ${id?`id="${id}"`:''} style="--c:${c}rem;--g:${g}rem">${b.map((v,i)=>v?'':`<div class="ps hole" style="--x:${i&3};--y:${i>>2}"></div>`).join('')}${b.map((v,i)=>v?`<div class="pt r${(v-1)>>2}" data-n="${v}" style="--x:${i&3};--y:${i>>2}">${v}</div>`:'').join('')}</div>`;
+const btn=(id,label,small='',cls='',icon='')=>`<div class="tbtn ${cls}" data-f data-id="${id}">${icon?I[icon]:''}<span>${label}</span>${small?`<small>${small}</small>`:''}</div>`;
+
+/* ---------------- Progress model ---------------- */
+const blankP=()=>({lv:Array.from({length:50},()=>({s:0,m:null,t:null})),daily:{date:todayUTC(),off:null},dhist:[],tot:{moves:0,time:0,solves:0,daily:0}});
+function sampleP(n){const P=blankP(),R=rng(99);
+  for(let l=1;l<=n;l++){const D=lv(l).D,r=R();let m=r<.45?t3(D)-Math.floor(R()*3):r<.85?t2(D)-Math.floor(R()*4):t2(D)+3+Math.floor(R()*12);m=Math.max(m,D);
+    P.lv[l-1]={s:starsFor(m,D),m,t:Math.round((18+D*2.3+R()*40)*1000)};P.tot.moves+=m+Math.floor(R()*25);P.tot.time+=Math.round(P.lv[l-1].t*1.5);P.tot.solves++}
+  for(let d=1;d<=40;d++){if(R()<.68)P.dhist.push(isoAddG(todayUTC(),-d))}
+  P.tot.daily=Math.max(P.dhist.length,1);return P}
+const isoAddG=(iso,d)=>{const t=new Date(iso+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)};
+const unlocked=l=>l===1||S.P.lv[l-2].s>0;
+const completed=()=>S.P.lv.filter(x=>x.s).length;
+const totalStars=()=>S.P.lv.reduce((a,x)=>a+x.s,0);
+const nextLevel=()=>{for(let l=1;l<=50;l++)if(!S.P.lv[l-1].s&&unlocked(l))return l;return null};
+const campaignDone=()=>S.P.lv.every(x=>x.s>0);
+const dailyOff=()=>S.P.daily.date===todayUTC()?S.P.daily.off:null;
+
+/* ---------------- App state ---------------- */
+const sysRM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S,TM=[],gid=0,lastKey='';
+const later=(f,ms)=>TM.push(setTimeout(f,ms));
+function reset(){TM.forEach(clearTimeout);TM=[];clearInterval(S&&S.demoT);
+  const keep=S?{audio:S.audio}:{audio:true};
+  S={screen:'welcome',focus:null,ov:null,P:blankP(),set:{sfx:true,music:false,anim:true,rm:sysRM},g:null,save:null,page:0,res:null,seen:false,flow:S?S.flow:null,dailyErr:false,missing:null,statsFrom:'menu',exitArm:0,...keep};
+  applySettings()}
+
+function makeGame(mode,level){const src=mode==='daily'?daily():lv(level);const b=src.b.slice();
+  return{id:++gid,mode,level,b:b.slice(),init:b.slice(),hist:[],moves:0,el:0,run:null,sel:firstMovable(b),D:src.D,anim:false,buf:null,done:false,msg:null}}
+function firstMovable(b){const e=b.indexOf(0),n=nb(e);return n.includes(e-1)?e-1:n[0]}
+const label=g=>g.mode==='daily'?'Daily Challenge':'Level '+g.level;
+
+/* timer: monotonic, runs only while actively playing */
+const shouldRun=()=>S.screen==='game'&&S.g&&!S.ov&&S.g.moves>0&&!S.g.done&&!document.hidden;
+function syncTimer(){const g=S.g;if(!g)return;const now=performance.now();
+  if(g.run!=null&&!shouldRun()){g.el+=now-g.run;g.run=null}else if(g.run==null&&shouldRun())g.run=now}
+const elapsed=g=>g.el+(g.run!=null?performance.now()-g.run:0);
+
+function persist(){const g=S.g;if(!g||g.done)return;
+  S.save={mode:g.mode,level:g.level,date:todayUTC(),b:g.b.slice(),init:g.init.slice(),hist:g.hist.map(h=>h.slice()),moves:g.moves,el:Math.round(elapsed(g)),sel:g.sel,D:g.D};panel()}
+function restoreSave(){const s=S.save,g=makeGame(s.mode,s.level);Object.assign(g,{b:s.b.slice(),init:s.init.slice(),hist:s.hist.map(h=>h.slice()),moves:s.moves,el:s.el,sel:s.sel,D:s.D});S.g=g}
+
+/* ---------------- Audio (WebAudio placeholders) ---------------- */
+let AC=null,MUS=null;
+function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function tone(f,d,type='sine',g=.05,delay=0){if(!S.set.sfx||!S.audio)return;const c=ac();if(!c)return;try{const t=c.currentTime+delay,o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v).connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={tick:()=>tone(1700,.03,'sine',.012),move:()=>tone(520,.09,'triangle',.05),bad:()=>tone(150,.14,'triangle',.06),undo:()=>tone(380,.09,'triangle',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,'sine',.05,i*.11)),ok:()=>tone(880,.05,'sine',.02)};
+function music(on){try{if(MUS){MUS.forEach(o=>o.stop());MUS=null}if(!on||!S.audio)return;const c=ac();if(!c)return;const g=c.createGain();g.gain.value=.012;g.connect(c.destination);MUS=[220,277.2,329.6].map(f=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;o.connect(g);o.start();return o})}catch(e){}}
+function applySettings(){const tv=$('#tv');if(!tv)return;tv.classList.toggle('rm',!!(S.set.rm&&S.set.anim));tv.classList.toggle('noanim',!S.set.anim)}
+const slideMs=()=>!S.set.anim?0:S.set.rm?90:160;
+
+/* ---------------- Toast, log, messages ---------------- */
+let toastT;function toast(h,ms=2200){const t=$('#toast');t.innerHTML=h;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
+function log(m){const l=$('#log');const li=document.createElement('li');const d=new Date();li.innerHTML=`<b>${d.toTimeString().slice(0,8)}</b> `;li.append(m);l.prepend(li);while(l.children.length>60)l.lastChild.remove()}
+function setMsg(h,c,ms){const g=S.g;if(!g)return;g.msg={h,c,until:performance.now()+ms};updMsg();later(updMsg,ms+30)}
+
+/* ======================================================================
+   SCREENS
+   ====================================================================== */
+const SC={},NAV={},BACK={},AFTER={},HOOK={};
+const DEMO_PATH=[14,10,11,15];
+const TCOL={Beginner:'var(--t-beg)',Easy:'var(--t-easy)',Normal:'var(--t-norm)',Advanced:'var(--t-adv)',Expert:'var(--t-exp)'};
+const tcol=l=>TCOL[tier(l).n];
+const DAILY_EPOCH='2026-08-01';
+const dailyNo=()=>Math.round((Date.parse(todayUTC())-Date.parse(DAILY_EPOCH))/864e5)+1;
+const isoAdd=(iso,d)=>{const t=new Date(iso+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)};
+const solvedDay=iso=>iso===todayUTC()?!!dailyOff():(S.P.dhist||[]).includes(iso);
+const streak=()=>{let n=0,d=solvedDay(todayUTC())?todayUTC():isoAdd(todayUTC(),-1);while(solvedDay(d)&&n<400){n++;d=isoAdd(d,-1)}return n};
+const footHints=a=>`<div class="hfoot">${a.map(([k,t])=>`<span>${k} ${t}</span>`).join('')}</div>`;
+const onBtn=(id,label,small='',def=false,icon='')=>`<div class="tbtn" data-f data-id="${id}" ${def?'data-def':''}>${icon?I[icon]:''}<span>${label}</span>${small?`<small>${small}</small>`:''}</div>`;
+
+/* ---------- 01 Welcome ---------- */
+SC.welcome=()=>`<div class="wl">
+  <div style="display:flex;flex-direction:column;gap:15rem">
+    <span style="font-family:var(--disp);font-weight:700;font-size:19rem;letter-spacing:.04em">SHIFT</span>
+    <h1 class="wh">Think. Move.<br>Solve.</h1>
+    <p style="margin:0;font-size:15rem;color:#C9CBD8;max-width:345rem">Fifteen colourful tiles, one empty space. Slide each one home.</p>
+    <div class="wsteps">
+      <div class="wstep" style="background:var(--r1)"><b>1</b><strong>Pick a tile</strong><span>◀ ▲ ▼ ▶ moves the ring, never a tile</span></div>
+      <div class="wstep" style="background:var(--r2)"><b>2</b><strong>Press OK</strong><span>A tile next to the gap slides in</span></div>
+      <div class="wstep" style="background:var(--r3)"><b>3</b><strong>Earn stars</strong><span>Fewer moves, more stars</span></div>
+    </div>
+    <div style="width:200rem;margin-top:4rem">${onBtn('w-start','Start playing','',true)}</div>
+    <span style="font-size:10.5rem;color:var(--ink2)">Free · No ads · No account · Works offline</span>
+  </div>
+  <div class="tilt">${posBoard([5,1,3,4,2,7,12,8,9,6,0,11,13,10,14,15],78,9,'','demo')}</div></div>`;
+AFTER.welcome=()=>{if(!S.set.anim||S.set.rm)return;let b=[5,1,3,4,2,7,12,8,9,6,0,11,13,10,14,15],k=0;const path=[6,7,11,10];S.demoT=setInterval(()=>{const pb=$('#demo');if(!pb){clearInterval(S.demoT);return}const e=b.indexOf(0),p=path[k++%4];b[e]=b[p];b[p]=0;const t=pb.querySelector(`.pt[data-n="${b[e]}"]`);t.style.setProperty('--x',e&3);t.style.setProperty('--y',e>>2);const h=pb.querySelector('.ps');h.style.setProperty('--x',p&3);h.style.setProperty('--y',p>>2)},1100)};
+BACK.welcome=()=>exitPrompt();
+
+/* ---------- 02 How to play ---------- */
+const ill1=()=>`<div style="display:flex;gap:6rem">${[5,6,7].map((v,i)=>`<div class="pt r1" style="position:relative;transform:none;left:0;top:0;--c:40rem;width:40rem;height:40rem;font-size:17rem;${i===1?'box-shadow:inset 0 -3rem 0 rgba(0,0,0,.22),0 0 0 2.5rem var(--dark),0 0 0 4.5rem var(--focus)':''}">${v}</div>`).join('')}</div>`;
+const ill2=()=>`<div style="display:flex;gap:5rem;align-items:center">${['1','2','','3'].map((v,i)=>v?`<div class="pt r0" style="position:relative;left:0;top:0;transform:none;--c:38rem;width:38rem;height:38rem;font-size:16rem;${i===3?'box-shadow:inset 0 -3rem 0 rgba(0,0,0,.22),0 0 0 2.5rem var(--dark),0 0 0 4.5rem var(--focus)':''}">${v}</div>`:`<div style="width:38rem;height:38rem;border-radius:7rem;background:#0B0C12;display:grid;place-items:center;color:var(--focus);font-size:12rem">◀</div>`).join('')}</div>`;
+SC.howto=()=>`<div class="how2"><h1 class="h1" style="font-size:30rem">How to play</h1>
+  <div class="hsteps">
+   <div class="hstep" style="background:var(--r1)"><div class="ill2">${ill1()}</div><b>1 · Pick a tile</b><span>Use ◀ ▲ ▼ ▶ to move the white ring. Moving the ring never moves a tile.</span></div>
+   <div class="hstep" style="background:var(--r2)"><div class="ill2">${ill2()}</div><b>2 · Press OK</b><span>A tile next to the empty space slides into it. Movable tiles show a small arrow.</span></div>
+   <div class="hstep" style="background:var(--r3)"><div class="ill2" style="font-size:30rem">${stars(3)}</div><b>3 · Earn stars</b><span>Every finish earns a star. Solve in fewer moves for up to three. Time is only for your records.</span></div>
+  </div>
+  <div style="display:flex;gap:14rem;align-items:center"><div style="width:200rem">${onBtn('h-go','Start playing','',true)}</div><span class="cap">BACK pauses during a game · Undo and Restart are always there</span></div></div>`;
+BACK.howto=()=>go(S.seen?'settings':'welcome',S.seen?'s-howto':'w-start');
+
+/* ---------- 03–06 Home hub ---------- */
+SC.menu=()=>{const sv=S.save,done=campaignDone(),nl=nextLevel(),c=completed(),ts=totalStars(),off=dailyOff(),dl=daily();
+  const days=['S','M','T','W','T','F','S'],t0=new Date(todayUTC()+'T00:00:00Z').getUTCDay();
+  const week=days.map((l,i)=>{const iso=isoAdd(todayUTC(),i-t0),d=i<=t0&&solvedDay(iso);return `<div><span class="${d?'d':''} ${i===t0?'t':''}">${d?'✓':''}</span>${l}</div>`}).join('');
+  const cards=[];
+  if(sv)cards.push(['m-continue','Continue',sv.mode==='daily'?`Daily · ${sv.moves} moves · ${fmt(sv.el)}`:`Level ${sv.level} · ${sv.moves} moves · ${fmt(sv.el)}`,'▶','var(--focus)','pri']);
+  else if(done)cards.push(['m-replay','Replay levels',`All 50 solved · ${ts} stars`,'▶','var(--focus)','pri']);
+  else cards.push(['m-start',c?'Play next level':'Start game',`Level ${nl} · ${tier(nl).n}`,'▶','var(--focus)','pri']);
+  cards.push(['m-levels','Levels',`${c} of 50 solved`,'50','var(--r3)',''],['m-stats','Progress',`${ts} stars · ${S.P.lv.filter(x=>x.s===3).length} three-star levels`,'★','var(--r2)',''],['m-settings','Settings','Sound, motion, reset','⚙','var(--ink2)','']);
+  return `<div class="hub">
+   <div class="hhead">${logo()}<span style="margin-left:auto;display:flex;gap:8rem"><span class="hchip"><span style="color:var(--star)">★</span> ${ts} / 150</span><span class="hchip">${done?'Campaign complete':c+' of 50 levels'}</span></span></div>
+   <div class="hubgrid">
+    <div class="dhero" data-f data-id="m-daily">
+      <div style="flex:1;display:flex;flex-direction:column;gap:10rem">
+        <span style="font-size:13rem;font-weight:600">Daily Challenge</span>
+        <h2>Daily #${dailyNo()}</h2>
+        <span style="font-size:13.5rem;font-weight:500">${new Date(todayUTC()+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})} · Normal</span>
+        <div class="week">${week}</div>
+        <span class="dcta">${off?`Solved · ${'★'.repeat(off.s)} · replay`:sv&&sv.mode==='daily'?'Continue today\'s puzzle':'Play today\'s puzzle'}</span>
+      </div>
+      ${posBoard(dl.b,33,4.5)}
+    </div>
+    <div class="hcards">${cards.map(([id,t,s,g,ic,cls],i)=>`<div class="hcard ${cls}" data-f data-id="${id}" ${i===0?'data-def':''}><span class="ic" style="background:${ic}">${g}</span><span><b>${t}</b><small>${s}</small></span><span class="ch">›</span></div>`).join('')}</div>
+   </div>
+   ${footHints([['◀ ▲ ▼ ▶','Move'],['OK','Select'],['BACK','Exit']])}</div>`};
+BACK.menu=()=>exitPrompt();
+
+/* ---------- 07–09 Levels path ---------- */
+SC.levels=()=>{const p=S.page,a=p*10+1;
+  const chs=TIERS.filter(t=>t.b>=a&&t.a<=a+9).map(t=>{const n=t.b-t.a+1,sl=S.P.lv.slice(t.a-1,t.b),d=sl.filter(x=>x.s).length,st=sl.reduce((q,x)=>q+x.s,0),idx=TIERS.indexOf(t)+1,act=d>0||unlocked(t.a);
+    return `<div class="chap" style="background:${act?TCOL[t.n]:'var(--surface)'};color:${act?'var(--dark)':'var(--ink2)'}"><small>Chapter ${idx}</small><b>${t.n} · ${t.a}–${t.b}</b><span>${act?`${d} of ${n} solved · ${st} / ${n*3} stars`:'Locked'}</span></div>`}).join('');
+  const nodes=Array.from({length:10},(_,i)=>{const l=a+i,x=S.P.lv[l-1],u=unlocked(l),nx=u&&!x.s;
+    return `<div class="lnode ${u?'':'locked'} ${nx?'next':''}" data-f data-id="lv-${l}" style="transform:translateY(${i%2?21:-21}rem)"><div class="sq" style="${u?`background:${tcol(l)}`:''}">${l}</div><span class="lb" style="color:${x.s?'var(--star)':nx?'var(--ink)':'var(--muted)'}">${x.s?'★'.repeat(x.s)+'☆'.repeat(3-x.s):nx?'Next':u?'':'Locked'}</span></div>`}).join('');
+  return `<div class="lp">
+   <div class="lphead"><h1 class="h1" style="font-size:30rem">Levels</h1><span class="sub" style="font-size:12.5rem;padding-bottom:4rem">${completed()} of 50 solved · <span style="color:var(--star)">★</span> ${totalStars()} / 150</span>
+     <span style="margin-left:auto;display:flex;gap:5rem">${TIERS.map(t=>{const on=t.a<=a+9&&t.b>=a;return `<span class="tchip" style="background:${on?TCOL[t.n]:'var(--raised)'};color:${on?'var(--dark)':'var(--ink2)'}">${t.n}</span>`}).join('')}</span></div>
+   <div class="chaps">${chs}</div>
+   <div class="path">${nodes}</div>
+   <div class="ldet" id="lv-detail"></div>
+   ${footHints([['◀ ▶','Walk the path'],['▲ ▼','Jump chapter'],['OK','Play'],['BACK','Home']])}</div>`};
+function focusLevel(l){const p=Math.floor((l-1)/10);if(p!==S.page){S.page=p;S.focus='lv-'+l;sfx.tick();render(true)}else setFocus('lv-'+l)}
+NAV.levels=dir=>{if(!S.focus||!S.focus.startsWith('lv-'))return false;const l=+S.focus.slice(3);
+  if(dir==='right'){if(l<50)focusLevel(l+1);return true}
+  if(dir==='left'){if(l>1)focusLevel(l-1);return true}
+  const ti=TIERS.indexOf(tier(l)),t=TIERS[dir==='up'?ti-1:ti+1];if(t)focusLevel(t.a);return true};
+HOOK.levels=()=>{const d=$('#lv-detail');if(!d||!S.focus||!S.focus.startsWith('lv-'))return;const l=+S.focus.slice(3),x=S.P.lv[l-1],D=lv(l).D,u=unlocked(l);
+  d.innerHTML=`<div class="dsq" style="background:${u?tcol(l):'var(--raised)'};color:${u?'var(--dark)':'var(--ink2)'}">${l}</div>
+   <div style="display:flex;flex-direction:column;gap:2rem"><b style="font-size:15rem">Level ${l} · ${tier(l).n}</b><span style="font-size:11.5rem;color:var(--ink2)">${!u?`Locked · solve Level ${l-1} to open it`:x.s?`${'★'.repeat(x.s)} · best ${x.m} moves · best time ${fmt(x.t)} · three stars at ${t3(D)} moves`:`Not solved yet · three stars at ${t3(D)} moves or fewer`}</span></div>
+   <span class="okpill" style="${u?'':'background:var(--raised);color:var(--ink2)'}">${u?'OK · Play':'Locked'}</span>`};
+BACK.levels=()=>go('menu','m-levels');
+
+/* ---------- 10–12 Daily ---------- */
+SC.daily=()=>{const off=dailyOff(),dl=daily(),sv=S.save&&S.save.mode==='daily'&&S.save.date===todayUTC()?S.save:null;
+  const now=new Date(todayUTC()+'T00:00:00Z'),y=now.getUTCFullYear(),mo=now.getUTCMonth(),first=new Date(Date.UTC(y,mo,1)).getUTCDay(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate(),td=now.getUTCDate();
+  let cells='',solvedN=0;for(let i=0;i<first;i++)cells+='<i class="x"></i>';
+  for(let d=1;d<=dim;d++){const iso=`${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,s=solvedDay(iso);if(s)solvedN++;cells+=`<i class="${s?'s':''} ${d===td&&!s?'t':''} ${d>td?'fu':''}">${d}</i>`}
+  const month=now.toLocaleDateString('en-GB',{month:'long',timeZone:'UTC'});
+  if(S.dailyErr)return `<div class="dy"><div class="dyl" style="--clr:var(--daily)">
+     <span style="font-size:12.5rem;font-weight:600">Daily Challenge</span><h1>Not ready</h1>
+     <span style="font-size:14rem;max-width:330rem">The date on this TV looks wrong, so SHIFT can't tell which puzzle is today's. Check Date &amp; time in your TV settings. Campaign levels still work.</span>
+     <div class="onclr" style="margin-top:auto;width:220rem;--clr:var(--daily)">${onBtn('d-back','Back to home','',true,'home')}</div></div>
+     <div class="dyr" style="justify-content:center;align-items:center;color:var(--ink2);font-size:12rem">Calendar unavailable until the date is fixed</div></div>`;
+  let acts,status;
+  if(sv){status=`In progress · ${sv.moves} moves · ${fmt(sv.el)}`;acts=onBtn('d-continue','Continue today\'s puzzle','',true,'play')+onBtn('d-back','Back','',false,'home')}
+  else if(off){status=`Solved today · ${'★'.repeat(off.s)} · ${off.m} moves · ${fmt(off.t)} · official result`;acts=onBtn('d-back','Back to home','',true,'home')+onBtn('d-replay','Replay','Practice only',false,'restart')}
+  else{status='Not played yet · new puzzle every day at 00:00 UTC';acts=onBtn('d-play','Play today\'s puzzle','',true,'play')+onBtn('d-back','Back','',false,'home')}
+  return `<div class="dy">
+   <div class="dyl">
+    <span style="font-size:12.5rem;font-weight:600">Daily Challenge · ${dateLabel()}</span>
+    <h1>#${dailyNo()}</h1>
+    <span style="font-size:14rem;font-weight:500;max-width:330rem">The same board for every SHIFT player today, even offline.</span>
+    <div style="display:flex;gap:13rem;align-items:center;margin-top:2rem">${posBoard(dl.b,34,4.5)}
+      <div style="display:flex;flex-direction:column;gap:7rem"><span class="dchip">Normal</span><span class="dchip">★★★ in ${t3(dl.D)} moves</span><span class="dchip">★★ in ${t2(dl.D)} moves</span></div></div>
+    <span style="font-size:11.5rem;font-weight:600">${status}</span>
+    <div class="onclr" style="margin-top:auto;display:flex;gap:9rem;--clr:var(--daily)">${acts}</div>
+   </div>
+   <div class="dyr">
+    <div style="display:flex;align-items:baseline;gap:9rem"><span style="font-family:var(--disp);font-size:22rem;font-weight:700">${month}</span><span style="font-size:12rem;color:var(--ink2)">${solvedN} dailies solved</span></div>
+    <div class="cal"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>${cells}</div>
+    <div style="margin-top:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9rem">
+      <div class="gcard"><span style="font-size:10.5rem;color:var(--ink2)">Current streak</span><b style="font-family:var(--disp);font-size:24rem">${streak()} day${streak()===1?'':'s'}</b></div>
+      <div class="gcard"><span style="font-size:10.5rem;color:var(--ink2)">Today</span><b style="font-family:var(--disp);font-size:24rem">${off?`<span style="color:var(--star)">${'★'.repeat(off.s)}</span> ${off.m}`:'Open'}</b></div></div>
+    <span style="font-size:9.5rem;color:var(--ink2)">Calendar and streak are proposed · need approval</span>
+   </div></div>`};
+BACK.daily=()=>go('menu','m-daily');
+
+/* ---------- 13–30 Gameplay ---------- */
+SC.game=()=>{const g=S.g,dl=g.mode==='daily',off=dailyOff(),col=dl?'var(--daily)':tcol(g.level);
+  return `<div class="gm">
+  <div class="gtop"><h1>${dl?`Daily #${dailyNo()}`:'Level '+g.level}</h1><span class="tchip" style="background:${col};color:var(--dark)">${dl?(off?'Replay · official result kept':'Normal'):tier(g.level).n}</span>
+    <span style="margin-left:auto;display:flex;gap:8rem"><span class="gpill"><em>Moves</em><b id="g-moves">0</b></span><span class="gpill"><em>Time</em><b id="g-time">0:00</b> <em id="g-tstate" style="margin-left:4rem"></em></span></span></div>
+  <div class="gmain">
+    <div class="gside">
+      <div class="gcard" id="g-pace"></div>
+      <div class="gcard" style="flex-direction:row;gap:6rem;font-size:11.5rem;color:var(--ink2)">Best · <span id="g-best" style="color:var(--ink)"></span></div>
+    </div>
+    <div class="bframe" style="background:color-mix(in srgb, ${col} 18%, transparent)">
+      <div class="pb" id="board" style="--c:81rem;--g:9rem">${Array.from({length:16},(_,i)=>`<div class="ps" style="--x:${i&3};--y:${i>>2}"></div>`).join('')}
+      ${g.b.map((v,i)=>v?`<div class="pt gt" data-n="${v}" style="--n:${v};--x:${i&3};--y:${i>>2}"><div class="face r${(v-1)>>2}">${v}</div></div>`:'').join('')}<div class="cur" id="cur" style="--x:${g.sel&3};--y:${g.sel>>2}"></div></div>
+    </div>
+    <div class="gside">${btn('g-undo','Undo','','','undo')}${btn('g-restart','Restart','','','restart')}${btn('g-pause','Pause','','','pause')}</div>
+  </div>
+  <div class="gfoot"><span class="gmsg" id="g-msg"></span><span>◀ ▲ ▼ ▶ Select</span><span>BACK Pause</span></div></div>`};
+function updGame(){const g=S.g;if(!g||!$('#board'))return;const e=g.b.indexOf(0),mv=nb(e),onBoard=S.focus==='board'&&!S.ov;
+  g.b.forEach((v,i)=>{if(!v)return;const t=$(`#board .pt[data-n="${v}"]`);t.style.setProperty('--x',i&3);t.style.setProperty('--y',i>>2);const f=t.firstElementChild,m=mv.includes(i)&&!g.done;f.classList.toggle('mv',m);f.dataset.dir=m?DIRS[e-i]:'';t.classList.toggle('sel',onBoard&&g.sel===i&&!g.done)});
+  $$('#board .ps').forEach((s,i)=>s.classList.toggle('hole',i===e));
+  $('#g-moves').textContent=g.moves;
+  const D=g.D,a=t3(D),b=t2(D),m=g.moves,on3=m<=a,on2=m<=b;
+  $('#g-pace').innerHTML=`<span style="font-size:10.5rem;color:var(--ink2)">Star pace</span>
+   <div class="prow ${on3?'':'miss'}"><span class="ps3">★★★</span><span>${a} moves</span><em class="${on3?'okc':'misc'}">${on3?'On pace':'Missed'}</em></div>
+   <div class="paceb"><i style="width:${Math.min(100,m/Math.max(1,a)*100)}%;background:${on3?'var(--star)':'var(--danger)'}"></i></div>
+   <div class="prow ${on2?'':'miss'}" style="color:var(--ink2)"><span class="ps3">★★</span><span>${b} moves</span><em class="${on2?(on3?'':'okc'):'misc'}">${on2?(on3?'':'On pace'):'Missed'}</em></div>`;
+  let best;if(g.mode==='daily'){const off=dailyOff();best=off?`${'★'.repeat(off.s)} ${off.m} moves · official`:'first attempt today'}
+  else{const x=S.P.lv[g.level-1];best=x.s?`${'★'.repeat(x.s)} ${x.m} moves · ${fmt(x.t)}`:'no record yet'}
+  $('#g-best').textContent=best;
+  const u=$('[data-id="g-undo"]');u.classList.toggle('dis',!g.hist.length);u.querySelector('small')?.remove();if(!g.hist.length)u.insertAdjacentHTML('beforeend','<small>None</small>');
+  updTime();updCursor();updMsg()}
+function updTime(){const g=S.g,t=$('#g-time');if(!g||!t)return;t.textContent=fmt(elapsed(g));$('#g-tstate').textContent=g.done?'stopped':g.moves===0?'starts on 1st move':g.run==null?'paused':''}
+function updCursor(){const g=S.g,c=$('#cur');if(!g||!c)return;c.style.setProperty('--x',g.sel&3);c.style.setProperty('--y',g.sel>>2);c.classList.toggle('off',!(S.focus==='board'&&!S.ov)||g.done)}
+function updMsg(){const g=S.g,el=$('#g-msg');if(!g||!el)return;
+  if(g.msg&&performance.now()<g.msg.until){el.innerHTML=g.msg.h;el.className='gmsg '+g.msg.c;return}el.className='gmsg';
+  if(g.done){el.innerHTML=I.check+' Solved';el.className='gmsg ok';return}
+  if(S.focus==='board'){const v=g.b[g.sel],e=g.b.indexOf(0);
+    el.innerHTML=!v?'Empty space · highlight a tile next to it':nb(e).includes(g.sel)?`Tile ${v} · press ${kc('OK')} to slide ${ARROW[DIRS[e-g.sel]]}`:`Tile ${v} · not next to the empty space`}
+  else el.textContent={'g-undo':g.hist.length?'Undo your last move':'Nothing to undo yet','g-restart':'Return to the starting layout','g-pause':'Pause the game'}[S.focus]||''}
+NAV.game=dir=>{const g=S.g;if(S.focus==='board'){const r=g.sel>>2,c=g.sel&3;let n=g.sel;
+    if(dir==='up'&&r>0)n-=4;else if(dir==='down'&&r<3)n+=4;else if(dir==='left'&&c>0)n--;else if(dir==='right'&&c<3)n++;
+    else if(dir==='right'){setFocus(r<2?'g-undo':r<3?'g-restart':'g-pause');return true}else return true;
+    g.sel=n;sfx.tick();updGame();return true}
+  if(dir==='left'){setFocus('board');return true}return false};
+BACK.game=()=>pause();
+
+/* ---------- 31–40 Results ---------- */
+const BITS=[['62%','8%',17,'var(--r1)',12],['80%','14%',12,'var(--r2)',-20],['92%','62%',15,'var(--r3)',30],['70%','86%',11,'var(--r4)',8],['55%','70%',9,'var(--daily)',-14],['96%','30%',9,'var(--ink)',45],['48%','6%',11,'var(--r4)',22],['86%','90%',14,'var(--r1)',-30],['3%','92%',11,'var(--r2)',18],['44%','92%',8,'var(--ink)',-8]];
+SC.results=()=>{const r=S.res,dl=r.mode==='daily',D=r.D,col=dl?'var(--daily)':tcol(r.level);const title=dl?`Daily #${dailyNo()} solved`:r.level===50&&r.campaign?'Final level solved':`Level ${r.level} solved`;
+  const bd=[];let bestM,bestT,was={};
+  if(dl){bd.push(r.official?'Official result for today':`Replay · official result kept: ${'★'.repeat(r.off.s)} ${r.off.m} moves`);bestM=r.off.m;bestT=r.off.t}
+  else{const p=r.prev;if(r.first)bd.push('First clear');
+    if(r.improved)bd.push(`Improved ${'★'.repeat(p.s)} → ${'★'.repeat(r.s)}`);
+    if(!r.first&&r.bestM){bd.push(`New best · ${r.M} moves`);was.m=p.m}
+    if(!r.first&&r.bestT){bd.push(`New best time · ${fmt(r.T)}`);was.t=p.t}
+    if(!r.first&&!r.bestM&&!r.bestT&&!r.improved)bd.push(`No new record · best stays ${r.cur.m} moves, ${fmt(r.cur.t)}`);
+    bestM=r.cur.m;bestT=r.cur.t}
+  const adv=r.s===3?'Excellent efficiency.':`Three stars needs ${t3(D)} moves or fewer${r.s===1?`; two stars needs ${t2(D)}`:''}. Replay to try again.`;
+  let acts=[];if(dl)acts=[onBtn('r-menu','Home','',true,'home'),onBtn('r-replay','Replay','Practice',false,'restart')];
+  else{if(r.campaign)acts.push(onBtn('r-cont','Continue','',true,'play'));else if(r.level<50)acts.push(onBtn('r-next','Next level','',true,'play'));acts.push(onBtn('r-replay','Replay','',!acts.length,'restart'),onBtn('r-levels','Levels','',false,'grid'))}
+  return `<div class="rs onclr" style="background:${col};--clr:${col}">
+   ${BITS.map(([x,y,s,c,rt])=>`<span class="bit" aria-hidden="true" style="left:${x};top:${y};width:${s}rem;height:${s}rem;background:${c};transform:rotate(${rt}deg)"></span>`).join('')}
+   <div style="position:relative;display:flex;flex-direction:column;gap:13rem">
+    <div style="display:flex;gap:6rem;flex-wrap:wrap">${bd.map(b=>`<span class="rbadge">${b}</span>`).join('')}</div>
+    <h1 class="rh">${title}</h1>
+    <div class="big rstars" aria-label="${r.s} of 3 stars">${[1,2,3].map(i=>star(i<=r.s)).join('')}</div>
+    <div class="rcards">
+      <div class="rcard"><small>Moves</small><b>${r.M}</b><span>${was.m?`was ${was.m}`:`best ${bestM}`}</span></div>
+      <div class="rcard"><small>Time</small><b>${fmt(r.T)}</b><span>${was.t?`was ${fmt(was.t)}`:'not scored'}</span></div>
+      <div class="rcard"><small>3 stars at</small><b>≤ ${t3(D)}</b><span>minimum ${D}</span></div></div>
+    <span style="font-size:11.5rem;font-weight:500">${adv}</span>
+    <div style="display:flex;gap:9rem;margin-top:2rem">${acts.join('')}</div>
+   </div>
+   <div class="tiltr" style="position:relative">${posBoard(SOLVED,54,7,'won')}</div></div>`};
+BACK.results=()=>S.res.mode==='daily'?go('menu','m-daily'):openLevels(S.res.level);
+
+/* ---------- 39 Next-level / chapter card ---------- */
+SC.trans=()=>`<div class="tr trans" style="background:${S.trans.col||'var(--raised)'}"><span style="font-size:13rem;font-weight:600">${S.trans.k}</span><div class="h">${S.trans.h}</div><span style="font-size:14rem;font-weight:500">${S.trans.s}</span><div class="ln"><i></i></div></div>`;
+
+/* ---------- 38 Campaign complete ---------- */
+SC.campaign=()=>{const P=S.P;return `<div class="cp">
+  <div class="badgerow">${TIERS.map((t,i)=>{const n=t.b-t.a+1,st=P.lv.slice(t.a-1,t.b).reduce((q,x)=>q+x.s,0);return `<div class="cbadge" style="background:${TCOL[t.n]};transform:rotate(${[-4,3,-2,4,-3][i]}deg)"><b>✓</b><span>${t.n}</span><small>${st} / ${n*3} ★</small></div>`}).join('')}</div>
+  <h1 class="h1" style="font-size:45rem;margin-top:8rem">Campaign complete</h1>
+  <p style="margin:0;font-size:15rem;color:#C9CBD8">All 50 levels solved. Chase the missing stars, or keep your Daily going.</p>
+  <div class="cstats"><div class="cstat"><b><span style="color:var(--star)">★</span> ${totalStars()}</b><small>of 150 stars</small></div><div class="cstat"><b>${P.lv.filter(x=>x.s===3).length}</b><small>three-star levels</small></div><div class="cstat"><b>${Math.floor(P.tot.time/3600000)}h ${Math.round(P.tot.time%3600000/60000)}m</b><small>play time</small></div></div>
+  <div style="display:flex;gap:9rem">${onBtn('c-stats','See my progress','',true,'chart')}${onBtn('c-levels','Replay levels','',false,'grid')}${onBtn('c-menu','Home','',false,'home')}</div></div>`};
+BACK.campaign=()=>go('menu');
+
+/* ---------- 41–50 Settings ---------- */
+const tg=(id,lab,d,on,dis)=>`<div class="srow ${on?'on':''} ${dis?'dim':''}" data-f data-id="${id}" role="switch" aria-checked="${on}"><div><div class="lab">${lab}</div>${d?`<div class="d">${d}</div>`:''}</div><div class="sw"><b>${on?'On':'Off'}</b><span class="pill"></span></div></div>`;
+const scard=(id,t,s,g,ic,val,cls='')=>`<div class="scard ${cls}" data-f data-id="${id}" ${val==='On'||val==='Off'?`role="switch" aria-checked="${val==='On'}"`:''}><span class="ic" style="background:${ic}">${g}</span><span><b>${t}</b><small>${s}</small></span><span class="val ${val==='On'?'on':val==='›'?'go':''}">${val}</span></div>`;
+SC.settings=()=>{const s=S.set;return `<div class="setg">
+  <div style="display:flex;align-items:flex-end;gap:12rem"><h1 class="h1" style="font-size:30rem">Settings</h1><span class="sub" style="font-size:12rem;padding-bottom:4rem">Saved on this TV</span></div>
+  ${S.audio?'':'<div class="note">No audio output detected. Sound settings are kept and apply when audio is available. Every sound has a visual equivalent.</div>'}
+  <div class="sg">
+   ${scard('s-sfx','Sound effects','Slides, taps, completion chime','♪','var(--r4)',s.sfx?'On':'Off')}
+   ${scard('s-music','Background music','Calm loop · off by default','♫','var(--t-norm)',s.music?'On':'Off')}
+   ${scard('s-anim','Animations','Slides, hops, confetti tiles','✦','var(--r2)',s.anim?'On':'Off')}
+   ${scard('s-rm','Reduced motion',s.anim?'Shorter moves, no wobble':'Not needed while animations are off','◐','var(--r3)',s.rm?'On':'Off',s.anim?'':'dim')}
+   ${scard('s-howto','How to play','Three quick steps','?','var(--daily)','›')}
+   ${scard('s-reset','Reset progress','Clears levels, stars and records','↺','var(--r1)','›','danger')}
+  </div>
+  <div class="about"><span class="lmark" aria-hidden="true"><i></i><i></i><i class="a"></i><i class="e"></i></span><span><b>SHIFT 1.0</b> · No accounts. No ads. Works offline.</span><span style="margin-left:auto;font-size:10.5rem;color:var(--ink2)">BACK Home</span></div></div>`};
+BACK.settings=()=>go('menu','m-settings');
+
+/* ---------- 51 Progress ---------- */
+SC.stats=()=>{const P=S.P,c=completed();
+  const rows=TIERS.map(t=>{const n=t.b-t.a+1,sl=P.lv.slice(t.a-1,t.b),d=sl.filter(x=>x.s).length,st=sl.reduce((a,x)=>a+x.s,0);return `<div class="chr"><b>${t.n}</b><div class="bar" style="height:10rem"><i style="width:${d/n*100}%;background:${TCOL[t.n]}"></i></div><span style="text-align:right;color:#C9CBD8">${d} / ${n}${st?` · ${st} ★`:''}</span></div>`}).join('');
+  return `<div class="stx"><h1 class="h1" style="font-size:30rem">Your progress</h1>
+   ${c?`<div class="sts">
+     <div class="stile" style="background:var(--r3)"><small>Levels solved</small><b>${c}</b><span>of 50</span></div>
+     <div class="stile" style="background:var(--r2)"><small>Stars</small><b>${totalStars()}</b><span>of 150 · ${P.lv.filter(x=>x.s===3).length} three-star</span></div>
+     <div class="stile" style="background:var(--daily)"><small>Dailies solved</small><b>${P.tot.daily}</b><span>${streak()}-day streak</span></div>
+     <div class="stile" style="background:var(--r4)"><small>Play time</small><b>${Math.floor(P.tot.time/3600000)}h ${String(Math.round(P.tot.time%3600000/60000)).padStart(2,'0')}m</b><span>${P.tot.moves.toLocaleString('en')} moves</span></div></div>
+   <div class="chs"><span style="font-size:11rem;color:var(--ink2)">Chapters</span>${rows}</div>`
+   :`<div class="center" style="height:auto;flex:1"><div class="dicon g" style="margin:0 auto">${I.chart}</div><b style="font-size:16rem">No puzzles solved yet</b><p class="sub" style="font-size:12rem">Solve your first level and your records will appear here.</p></div>`}
+   <div style="margin-top:auto;width:150rem">${onBtn('st-back','Back','',true,'home')}</div></div>`};
+BACK.stats=()=>S.statsFrom==='campaign'?go('campaign','c-stats'):go('menu','m-stats');
+
+SC.sleep=()=>`<div class="blk">TV is asleep (simulated). The game timer is frozen.<br>Press OK or Back to wake the TV.</div>`;
+SC.off=()=>`<div class="blk">SHIFT is closed (simulated).<br>Press OK to launch it again.</div>`;
+
+/* ======================================================================
+   OVERLAYS
+   ====================================================================== */
+const dlg=(ic,cls,h,p,btns)=>`<div class="dlg"><div class="dicon ${cls}">${I[ic]}</div><h2>${h}</h2><p>${p}</p><div class="row">${btns}</div></div>`;
+const OV={
+ pause:{html:()=>{const g=S.g;return `<div class="dlg pause">${S.ov.wb?`<div class="dicon">${I.restore}</div>`:''}<h2>${S.ov.wb?'Welcome back':'Paused'}</h2><p>${S.ov.wb?'Your game was paused while SHIFT was away. Nothing was lost; the timer did not run.':''}<span class="num">${label(g)} · ${g.moves} moves · ${fmt(elapsed(g))}</span></p><div class="col">${btn('p-resume','Resume','','pri','play')}${btn('p-restart','Restart level','','','restart')}${btn('p-menu','Main menu','','','home')}</div></div>`},back:()=>resume()},
+ restart:{html:()=>dlg('restart','',`Restart ${label(S.g)}?`,`The board returns to its starting layout. Your ${S.g.moves} moves and ${fmt(elapsed(S.g))} will be cleared.`,btn('cr-cancel','Cancel')+btn('cr-ok','Restart')),back:()=>ACT['cr-cancel']()},
+ exit:{html:()=>dlg('home','','Leave this game?',`Your board, ${S.g.moves} moves and time are saved on this TV. Choose Continue on the main menu to pick up exactly where you left off.`,btn('ce-stay','Keep playing')+btn('ce-leave','Main menu')),back:()=>ACT['ce-stay']()},
+ newgame:{html:()=>dlg('warn','w',`Start ${S.ov.what}?`,`You have an unfinished game on ${S.save.mode==='daily'?'the Daily Challenge':'Level '+S.save.level} (${S.save.moves} moves). Starting now discards that board. Your stars and solved levels are kept.`,btn('cn-cancel','Cancel')+btn('cn-ok','Start new')),back:()=>ACT['cn-cancel']()},
+ reset:{html:()=>dlg('warn','w','Reset all progress?',`This clears ${completed()} solved levels, ${totalStars()} stars, all best records${dailyOff()?' and today\'s Daily result':''}. Your settings are kept. This can't be undone.`,btn('rs-cancel','Cancel')+btn('rs-ok','Reset progress','','danger')),back:()=>ACT['rs-cancel']()},
+ resetdone:{html:()=>dlg('check','g','Progress reset','All levels, stars and records were cleared. Your settings were kept. Level 1 is ready when you are.',btn('rd-ok','OK','','pri')),back:()=>ACT['rd-ok']()},
+ corrupt:{html:()=>dlg('warn','w','We couldn\'t restore your last game','The saved board was damaged, so it was cleared to keep things safe. Your solved levels, stars and settings are fine.',btn('co-ok','OK','','pri')),back:()=>ACT['co-ok']()},
+ missing:{html:()=>dlg('info','',`Level ${S.missing} couldn't be loaded`,'This level\'s data isn\'t available in this version of SHIFT. Your progress is safe; you can keep playing other levels.',btn('ms-ok','Back to levels','','pri')),back:()=>ACT['ms-ok']()}
+};
+
+/* ======================================================================
+   ACTIONS
+   ====================================================================== */
+function go(screen,focus){S.screen=screen;S.ov=null;S.focus=focus||null;lastKey='';render();log(`→ ${SNAME[screen]||screen}`)}
+function openOv(t,data,focus){S.ov={t,...data};S.focus=focus;render()}
+function closeOv(focus){S.ov=null;S.focus=focus;render()}
+function exitPrompt(){const now=performance.now();if(now-S.exitArm<2000){S.exitArm=0;go('off');return}S.exitArm=now;toast(`Press ${kc('BACK')} again to exit SHIFT`);log('Back on root screen · exit armed for 2 s')}
+function openLevels(l){S.page=Math.floor((l-1)/10);go('levels','lv-'+l)}
+function startLevel(l){S.g=makeGame('campaign',l);persist();S.trans={k:(l===tier(l).a?'New chapter · ':'')+tier(l).n,h:'Level '+l,s:`★★★ at ${t3(S.g.D)} moves or fewer`,col:tcol(l)};go('trans');const id=S.g.id;later(()=>{if(S.screen==='trans'&&S.g&&S.g.id===id)go('game','board')},S.set.anim?(S.set.rm?600:900):400)}
+function startDaily(){S.g=makeGame('daily');persist();S.trans={k:dateLabel(),h:`Daily #${dailyNo()}`,s:dailyOff()?'Replay · your official result stays the same':`★★★ at ${t3(S.g.D)} moves or fewer`,col:'var(--daily)'};go('trans');const id=S.g.id;later(()=>{if(S.screen==='trans'&&S.g&&S.g.id===id)go('game','board')},S.set.anim?(S.set.rm?600:900):400)}
+function guardNew(what,start,same){const sv=S.save;if(sv&&same(sv)){continueGame();return}if(sv&&sv.moves>0){openOv('newgame',{what,fn:start,back:S.focus},'cn-cancel');return}start()}
+const startLevelChecked=l=>guardNew('Level '+l,()=>startLevel(l),sv=>sv.mode==='campaign'&&sv.level===l);
+const startDailyChecked=()=>guardNew(dailyOff()?'a Daily replay':'today\'s Daily Challenge',startDaily,sv=>sv.mode==='daily'&&sv.date===todayUTC());
+function continueGame(){restoreSave();go('game','board');const g=S.g;setMsg(`${I.restore} Restored where you left off · ${g.moves} moves · ${fmt(g.el)}`,'info',3500);log(`Restored ${label(g)} from local save · ${g.moves} moves, undo history ${g.hist.length}`)}
+function openLevel(l){const el=$(`#scr [data-id="lv-${l}"]`);
+  if(!unlocked(l)){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');sfx.bad();toast(`${I.lock.replace('class="lk"','style="width:11rem;height:11rem;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-1rem"')} Solve Level ${l-1} to unlock Level ${l}`);log(`Locked Level ${l} · OK rejected`);return}
+  if(S.missing===l){openOv('missing',{},'ms-ok');log(`Level ${l} data unavailable`);return}
+  startLevelChecked(l)}
+function pause(focus='p-resume'){if(!S.g||S.g.done)return;persist();openOv('pause',{},focus);log('Paused · timer stopped, board locked')}
+function resume(){closeOv('board');log('Resumed')}
+
+function slide(i){const g=S.g;if(!g||g.done||S.ov)return;
+  if(g.anim){if(!g.buf){g.buf={i};log('OK during animation · buffered (1 slot)')}else log('Extra OK during animation · ignored');return}
+  const e=g.b.indexOf(0),v=g.b[i];
+  if(!v){sfx.ok();setMsg('Empty space · highlight a tile next to it, then press '+kc('OK'),'',1600);log('OK on empty cell · no change');return}
+  if(!nb(e).includes(i)){const f=$(`#board .pt[data-n="${v}"] .face`);f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');sfx.bad();
+    setMsg(`${I.info} Tile ${v} can't move · only tiles next to the empty space slide`,'warn',2000);log(`Invalid: tile ${v} not adjacent · board and moves unchanged`);return}
+  g.hist.push(g.b.slice());g.b[e]=v;g.b[i]=0;g.moves++;syncTimer();sfx.move();log(`Slide ${v} ${ARROW[DIRS[e-i]]} · move ${g.moves}`);
+  animate();updGame();
+  if(isSolved(g.b)){g.done=true;syncTimer();S.save=null;panel();log(`Solved in ${g.moves} moves, ${fmt(elapsed(g))}`);
+    later(()=>{$('#board')?.classList.add('won');sfx.win();updGame()},slideMs());
+    later(finish,slideMs()+(S.set.anim?(S.set.rm?500:1150):250))}
+  else persist()}
+function animate(){const g=S.g;g.anim=true;clearTimeout(g.at);g.at=setTimeout(()=>{g.anim=false;if(g.buf&&!g.done&&S.g===g){const b=g.buf;g.buf=null;b.u?undo():slide(b.i)}},slideMs())}
+function undo(){const g=S.g;if(!g||g.done)return;const u=$('[data-id="g-undo"]');
+  if(!g.hist.length){sfx.bad();toast('Nothing to undo yet');if(u){u.classList.remove('press');void u.offsetWidth}log('Undo with no history · no change');return}
+  if(g.anim){if(!g.buf)g.buf={u:1};return}
+  g.b=g.hist.pop();g.moves--;sfx.undo();animate();updGame();persist();toast(`Move undone · ${g.moves} moves`);log(`Undo · ${g.moves} moves`)}
+function doRestart(){const g=S.g;g.b=g.init.slice();g.hist=[];g.moves=0;g.el=0;g.run=null;g.sel=firstMovable(g.b);g.buf=null;persist();log('Restarted · board, moves, time and undo history reset')}
+function askRestart(from){const g=S.g;if(!g.moves){toast('Already at the starting layout');log('Restart at 0 moves · no dialog');return}openOv('restart',{from},'cr-cancel')}
+
+function finish(){const g=S.g;if(!g||S.screen!=='game')return;const M=g.moves,T=Math.round(elapsed(g)),D=g.D,s=starsFor(M,D);const r={mode:g.mode,level:g.level,M,T,D,s};
+  if(g.mode==='campaign'){const p=S.P.lv[g.level-1];r.prev={...p};r.first=!p.s;r.bestM=p.m==null||M<p.m;r.bestT=p.t==null||T<p.t;r.improved=p.s>0&&s>p.s;p.s=Math.max(p.s,s);if(r.bestM)p.m=M;if(r.bestT)p.t=T;r.cur={...p};r.campaign=r.first&&campaignDone()}
+  else{const d=S.P.daily;if(d.date!==todayUTC()){d.date=todayUTC();d.off=null}r.official=!d.off;if(r.official){d.off={s,m:M,t:T};S.P.tot.daily++}r.off=d.off}
+  S.P.tot.moves+=M;S.P.tot.time+=T;S.P.tot.solves++;S.res=r;go('results');log(`Result · ${s}★ (D=${D}, 3★ ≤ ${t3(D)}, 2★ ≤ ${t2(D)})`)}
+
+const tgl=(k,msg)=>{S.set[k]=!S.set[k];applySettings();if(k==='music')music(S.set.music);sfx.ok();render(true);log(`${msg} ${S.set[k]?'on':'off'}`)};
+const ACT={
+ 'w-start':()=>go('howto','h-go'),
+ 'h-go':()=>{const first=!S.seen;S.seen=true;go(first?'menu':'settings',first?null:'s-howto')},
+ 'm-continue':continueGame,
+ 'm-new':()=>{const l=nextLevel();guardNew(`Level ${l} from the start`,()=>startLevel(l),()=>false)},'m-start':()=>startLevelChecked(nextLevel()),
+ 'm-replay':()=>openLevels(1),'m-levels':()=>openLevels(nextLevel()||1),
+ 'm-daily':()=>go('daily'),'m-stats':()=>{S.statsFrom='menu';go('stats')},'m-settings':()=>go('settings'),
+ 'd-play':startDailyChecked,'d-replay':startDailyChecked,'d-continue':continueGame,'d-back':()=>go('menu','m-daily'),
+ 'g-undo':undo,'g-restart':()=>askRestart(),'g-pause':()=>pause(),
+ 'p-resume':resume,'p-restart':()=>askRestart('pause'),'p-menu':()=>openOv('exit',{},'ce-stay'),
+ 'cr-cancel':()=>S.ov.from==='pause'?openOv('pause',{},'p-restart'):closeOv('g-restart'),
+ 'cr-ok':()=>{doRestart();closeOv('board');toast('Board reset to its starting layout')},
+ 'ce-stay':()=>openOv('pause',{},'p-menu'),
+ 'ce-leave':()=>{persist();const g=S.g;S.g=null;go('menu','m-continue');toast(`${label(g)} saved · choose Continue to resume`);log('Left game · state saved')},
+ 'cn-cancel':()=>closeOv(S.ov.back),'cn-ok':()=>{const f=S.ov.fn;S.save=null;S.ov=null;log('Unfinished board discarded by player');f()},
+ 'r-next':()=>startLevel(S.res.level+1),'r-replay':()=>S.res.mode==='daily'?startDaily():startLevel(S.res.level),
+ 'r-levels':()=>openLevels(S.res.level),'r-menu':()=>go('menu','m-daily'),'r-cont':()=>go('campaign'),
+ 'c-stats':()=>{S.statsFrom='campaign';go('stats')},'c-levels':()=>openLevels(1),'c-menu':()=>go('menu'),
+ 's-sfx':()=>tgl('sfx','Sound effects'),'s-music':()=>tgl('music','Background music'),'s-anim':()=>tgl('anim','Animations'),
+ 's-rm':()=>{if(!S.set.anim){toast('Turn on Animations to adjust motion');return}tgl('rm','Reduced motion')},
+ 's-howto':()=>go('howto','h-go'),'s-reset':()=>openOv('reset',{},'rs-cancel'),
+ 'rs-cancel':()=>closeOv('s-reset'),'rs-ok':()=>{S.P=blankP();S.save=null;S.g=null;openOv('resetdone',{},'rd-ok');log('All progress reset · settings kept')},
+ 'rd-ok':()=>go('menu'),'co-ok':()=>go('menu'),'ms-ok':()=>closeOv('lv-'+S.missing),
+ 'st-back':()=>BACK.stats()
+};
+
+/* ======================================================================
+   INPUT: focus engine and remote
+   ====================================================================== */
+function render(force){const scr=$('#scr');const key=S.screen+(S.screen==='game'&&S.g?S.g.id:'');
+  if(force||key!==lastKey){clearInterval(S.demoT);scr.innerHTML=SC[S.screen]();if(key!==lastKey){scr.classList.remove('enter');void scr.offsetWidth;scr.classList.add('enter')}lastKey=key;(AFTER[S.screen]||(()=>{}))()}
+  const ov=$('#ov');ov.innerHTML=S.ov?OV[S.ov.t].html():'';ov.classList.toggle('on',!!S.ov);
+  syncTimer();paint();panel()}
+function paint(){$$('#tv .f').forEach(e=>e.classList.remove('f'));const layer=S.ov?$('#ov'):$('#scr');
+  if(!(S.screen==='game'&&!S.ov&&S.focus==='board')){let el=S.focus&&layer.querySelector(`[data-id="${S.focus}"]`);if(!el){el=layer.querySelector('[data-def]')||layer.querySelector('[data-f]');S.focus=el?el.dataset.id:(S.screen==='game'?'board':null)}if(el)el.classList.add('f')}
+  if(S.screen==='game')updGame();(HOOK[S.screen]||(()=>{}))()}
+function setFocus(id){S.focus=id;sfx.tick();paint()}
+function spatial(layer,dir){const cur=layer.querySelector('.f'),all=$$('[data-f]',layer).filter(e=>e!==cur);if(!cur)return all[0];
+  const a=cur.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,bs=1e9;
+  for(const e of all){const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;let p,o;
+    if(dir==='right'){if(r.left<a.right-4)continue;p=dx;o=Math.abs(dy)}else if(dir==='left'){if(r.right>a.left+4)continue;p=-dx;o=Math.abs(dy)}
+    else if(dir==='down'){if(r.top<a.bottom-4)continue;p=dy;o=Math.abs(dx)}else{if(r.bottom>a.top+4)continue;p=-dy;o=Math.abs(dx)}
+    const sc=p+o*2;if(sc<bs){bs=sc;best=e}}
+  return best}
+const BLOCK=['off','sleep','trans'];
+function nav(dir){if(BLOCK.includes(S.screen))return;if(!S.ov&&NAV[S.screen]&&NAV[S.screen](dir))return;
+  const n=spatial(S.ov?$('#ov'):$('#scr'),dir);if(n)setFocus(n.dataset.id)}
+function ok(){if(S.screen==='off'){S.g=null;go(S.seen?'menu':'welcome');log('App launched');return}if(S.screen==='sleep'){wake();return}if(S.screen==='trans')return;
+  if(!S.ov&&S.screen==='game'&&S.focus==='board'){slide(S.g.sel);return}
+  const id=S.focus;if(!id)return;const el=$(`#tv [data-id="${id}"]`);if(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),110)}
+  if(id.startsWith('lv-')){openLevel(+id.slice(3));return}
+  if(ACT[id]){if(!S.ov||id.startsWith('p-'))sfx.ok();ACT[id]()}}
+function back(){if(S.screen==='off'||S.screen==='trans')return;if(S.screen==='sleep'){wake();return}if(S.ov){OV[S.ov.t].back();return}(BACK[S.screen]||(()=>{}))()}
+function wake(){const f=S.sleepFrom;log('TV woke · app resumed');if(f==='game'&&S.g&&!S.g.done){S.screen='game';S.ov={t:'pause',wb:true};S.focus='p-resume';lastKey='';render()}else go(f||'menu')}
+function sleep(){if(S.screen==='sleep'||S.screen==='off')return;if(S.g&&S.screen==='game')persist();S.sleepFrom=S.screen;S.ov=null;S.screen='sleep';render();log('TV went to sleep · state saved, timer frozen')}
+function remote(k){({up:()=>nav('up'),down:()=>nav('down'),left:()=>nav('left'),right:()=>nav('right'),ok,back})[k]();const b=$(`[data-k="${k}"]`);if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),120)}}
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',' ':'ok',Escape:'back',Backspace:'back'};
+addEventListener('keydown',e=>{if(!$('#proto').classList.contains('on'))return;const t=e.target.tagName;if(t==='SELECT'||t==='INPUT'||t==='TEXTAREA')return;const k=KEYS[e.key];if(!k)return;e.preventDefault();remote(k)});
+$$('[data-k]').forEach(b=>b.addEventListener('click',()=>{remote(b.dataset.k);b.blur()}));
+$('#tv').addEventListener('click',e=>{const el=e.target.closest('[data-id]'),pt=e.target.closest('.gt');
+  if(pt&&S.screen==='game'&&!S.ov){S.g.sel=S.g.b.indexOf(+pt.dataset.n);S.focus='board';paint();ok();return}
+  if(el){S.focus=el.dataset.id;paint();ok()}});
+setInterval(()=>{if(S.screen==='game')updTime()},250);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.screen==='game'&&S.g&&!S.g.done&&!S.ov){persist();S.ov={t:'pause',wb:true};S.focus='p-resume';render();log('App backgrounded · auto-paused')}syncTimer()});
+
+/* ======================================================================
+   REVIEW SHELL: stage scaling, scenarios, tools, panel
+   ====================================================================== */
+let RES=1080;
+function fit(){const f=$('#fit'),tv=$('#tv');const w=RES===1080?1920:1280,h=RES===1080?1080:720;const s=Math.min(f.clientWidth/w,f.clientHeight/h);tv.style.transform=`translate(-50%,-50%) scale(${s})`;
+  $('#res-info').innerHTML=`Canvas <b>${w} × ${h}</b> · 960 × 540 dp · 1 dp = ${RES===1080?'2':'1.33'} px · smallest text 8.5 dp = ${RES===1080?'17':'11.3'} px${RES===720?' (same layout, lower density)':''}`}
+new ResizeObserver(fit).observe($('#fit'));
+$$('#resseg button').forEach(b=>b.onclick=()=>{RES=+b.dataset.r;document.documentElement.style.fontSize=RES===1080?'2px':(4/3)+'px';$$('#resseg button').forEach(x=>x.classList.toggle('on',x===b));fit();log(`Review resolution ${RES===1080?'1920 × 1080':'1280 × 720'}`)});
+$('#t-safe').onchange=e=>$('#safe').classList.toggle('on',e.target.checked);
+$('#t-noaudio').onchange=e=>{S.audio=!e.target.checked;if(!S.audio)music(false);else if(S.set.music)music(true);if(S.screen==='settings')render(true);log(S.audio?'Audio output available':'No audio output (simulated)')};
+$('#t-sleep').onclick=sleep;
+$('#t-bg').onclick=()=>{if(S.screen==='game'&&S.g&&!S.g.done&&!S.ov){persist();S.ov={t:'pause',wb:true};S.focus='p-resume';render();log('App backgrounded and resumed · auto-paused')}else{toast('Open a game first to see this state');}};
+$('#t-near').onclick=()=>{if(S.screen!=='game'||!S.g||S.g.done){toast('Open a game first');return}nearSolve(S.g);S.ov=null;S.focus='board';render();log('Review tool · board set one move from solved')};
+$('#t-reset').onclick=()=>{S.flow=null;reset();go('welcome');log('Prototype reset to first launch')};
+function nearSolve(g){g.hist.push(g.b.slice());g.b=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15];g.sel=15}
+
+const SNAME={welcome:'Welcome',howto:'How to play',menu:'Main menu',levels:'Level selection',daily:'Daily Challenge',game:'Gameplay',results:'Level completed',trans:'Next-level transition',campaign:'Campaign completed',settings:'Settings',stats:'Statistics',sleep:'TV asleep',off:'App closed'};
+function panel(){const sc=$('#cur-screen');if(!sc||!S)return;sc.textContent=(SNAME[S.screen]||S.screen)+(S.ov?' · '+S.ov.t+' dialog':'');
+  const sv=S.save;$('#saved').innerHTML=`Unfinished game: ${sv?`<b style="color:var(--ink)">${sv.mode==='daily'?'Daily':'Level '+sv.level}</b> · ${sv.moves} moves · ${fmt(sv.el)} · undo ×${sv.hist.length}`:'none'}<br>Progress: ${completed()} levels · ${totalStars()} ★ · Daily ${dailyOff()?'solved':'open'}<br>Settings: sfx ${S.set.sfx?'on':'off'} · music ${S.set.music?'on':'off'} · animations ${S.set.anim?'on':'off'} · reduced ${S.set.rm?'on':'off'}`;
+  const fb=$('#flowbox');if(S.flow){fb.hidden=false;const F=FLOWS.find(f=>f.k===S.flow);$('#flowname').textContent=`Flow ${F.k} · ${F.n}`;$('#flowsteps').innerHTML=F.steps.map(([s,l])=>`<li class="${s===S.screen||(S.ov&&s===S.ov.t)?'on':''}">${l}</li>`).join('')}else fb.hidden=true}
+
+/* scenario helpers */
+function base(n,save=true){S.flow=S.flow;reset();S.seen=true;S.P=sampleP(n);if(save&&n<50){const g=makeGame('campaign',n+1);playMoves(g,17);S.g=g;persist();S.g=null}}
+function playMoves(g,k){const R=rng(g.level*3+k);let prev=-1;for(let j=0;j<k;j++){const e=g.b.indexOf(0);let o=nb(e).filter(x=>x!==prev);const p=o[Math.floor(R()*o.length)];g.hist.push(g.b.slice());g.b[e]=g.b[p];g.b[p]=0;prev=e;g.moves++}g.el=k*3300;g.sel=firstMovable(g.b)}
+function gameAt(n,moves,focus='board',sel){base(n-1,false);S.g=makeGame('campaign',n);if(moves)playMoves(S.g,moves);if(sel!=null)S.g.sel=sel(S.g);persist();go('game',focus)}
+const movable=g=>{const e=g.b.indexOf(0);return nb(e)[0]};
+const notMovable=g=>{const e=g.b.indexOf(0),n=nb(e);return [...Array(16).keys()].find(i=>i!==e&&!n.includes(i)&&Math.abs((i>>2)-(e>>2))+Math.abs((i&3)-(e&3))>=2)};
+function resAt(level,s,prev,opts={}){base(level-1,false);if(prev)S.P.lv[level-1]={...prev};const D=lv(level).D;const M=Math.max(D,s===3?t3(D)-1:s===2?t2(D)-1:t2(D)+9);const g=makeGame('campaign',level);g.b=SOLVED.slice();g.moves=M;g.el=opts.t||(30000+M*2100);g.done=true;S.g=g;S.screen='game';finish()}
+function dailyRes(official){base(14,false);const dl=daily();if(!official)S.P.daily={date:todayUTC(),off:{s:2,m:t2(dl.D)-2,t:151000}};const g=makeGame('daily');g.b=SOLVED.slice();g.moves=Math.max(dl.D,t3(dl.D)-1);g.el=98000;g.done=true;S.g=g;S.screen='game';finish()}
+const SCN=[
+ ['A · First launch and navigation',[
+  ['welcome','01 · First launch / Welcome',()=>{reset();go('welcome')}],
+  ['howto','02 · How to Play introduction',()=>{reset();go('howto','h-go')}],
+  ['menu-progress','03 · 04 · Main menu, game in progress',()=>{base(11);go('menu')}],
+  ['menu-nosave','05 · Main menu, no saved game',()=>{base(11,false);go('menu')}],
+  ['menu-first','05 · Main menu, brand-new player',()=>{reset();S.seen=true;go('menu')}],
+  ['menu-complete','06 · Main menu, campaign completed',()=>{base(50,false);go('menu')}],
+  ['levels','07 · Level selection',()=>{base(11,false);S.page=1;go('levels','lv-12')}],
+  ['levels-locked','08 · Level selection, locked levels',()=>{base(11,false);S.page=1;go('levels','lv-14')}],
+  ['levels-done','09 · Level selection, completed levels',()=>{base(23,false);S.page=1;go('levels','lv-15')}],
+  ['locked-attempt','08 · Opening a locked level',()=>{base(11,false);S.page=1;go('levels','lv-14');later(ok,600)}],
+  ['daily','10 · Daily Challenge',()=>{base(11,false);go('daily')}],
+  ['daily-done','11 · Daily Challenge, already completed',()=>{base(11,false);const dl=daily();S.P.daily={date:todayUTC(),off:{s:2,m:t2(dl.D)-2,t:151000}};go('daily')}],
+  ['daily-replay','12 · Daily Challenge, replay in progress',()=>{base(11,false);const dl=daily();S.P.daily={date:todayUTC(),off:{s:2,m:t2(dl.D)-2,t:151000}};S.g=makeGame('daily');playMoves(S.g,6);persist();go('game','board')}]]],
+ ['B · Gameplay',[
+  ['game-initial','13 · Initial board',()=>gameAt(12,0)],
+  ['game-active','14 · Normal active state',()=>gameAt(12,14)],
+  ['game-movable','15 · 16 · Selected tile, movable',()=>gameAt(12,8,'board',movable)],
+  ['game-nonmovable','17 · Selected tile, not movable',()=>gameAt(12,8,'board',notMovable)],
+  ['game-empty','18 · Empty cell selected',()=>gameAt(12,8,'board',g=>g.b.indexOf(0))],
+  ['game-move','19 · 21 · Successful move + slide animation',()=>{gameAt(12,8,'board',movable);later(ok,700);later(ok,1400)}],
+  ['game-invalid','20 · 57 · Invalid move feedback',()=>{gameAt(12,8,'board',notMovable);later(ok,700)}],
+  ['game-undo-avail','22 · Undo available',()=>gameAt(12,6,'g-undo')],
+  ['game-undo-done','23 · Undo executed',()=>{gameAt(12,6,'g-undo');later(ok,700)}],
+  ['game-undo-none','24 · Undo unavailable',()=>{gameAt(12,0,'g-undo');later(ok,700)}],
+  ['game-restart','25 · Restart confirmation',()=>{gameAt(12,9);openOv('restart',{},'cr-cancel')}],
+  ['game-pause','26 · Pause menu',()=>{gameAt(12,9);pause()}],
+  ['game-resume','27 · Resume',()=>{gameAt(12,9);pause();later(ok,900)}],
+  ['game-exit','28 · Exit to main menu confirmation',()=>{gameAt(12,9);openOv('exit',{},'ce-stay')}],
+  ['game-rapid','29 · Rapid remote input',()=>{gameAt(12,8,'board',movable);later(()=>{ok();ok();ok();nav('left');nav('right');ok()},600)}],
+  ['game-restored','30 · Game restored after interruption',()=>{base(11);go('menu','m-continue');later(ok,600)}]]],
+ ['C · Completion and results',[
+  ['res-1','31 · One-star completion',()=>resAt(12,1)],
+  ['res-2','32 · Two-star completion',()=>resAt(12,2)],
+  ['res-3','33 · Three-star completion',()=>resAt(12,3)],
+  ['res-best','34 · New personal best',()=>{const D=lv(12).D;resAt(12,2,{s:2,m:t2(D)+0,t:240000})}],
+  ['res-improved','35 · Improved star rating',()=>{const D=lv(12).D;resAt(12,3,{s:2,m:t2(D)-1,t:60000})}],
+  ['res-norecord','36 · No new personal best',()=>{const D=lv(12).D;resAt(12,2,{s:3,m:t3(D)-2,t:50000})}],
+  ['res-daily','37 · Daily Challenge completed',()=>dailyRes(true)],
+  ['res-daily-replay','37 · Daily replay result',()=>dailyRes(false)],
+  ['res-final','38 · 60 · Final campaign level completed',()=>resAt(50,3)],
+  ['campaign-done','38 · Campaign completed',()=>{base(50,false);go('campaign')}],
+  ['next-trans','39 · Next-level transition',()=>{resAt(12,3);later(ok,700)}],
+  ['replay','40 · Replay level',()=>{resAt(12,2);later(()=>nav('right'),500);later(ok,900)}]]],
+ ['D · Settings and progression',[
+  ['settings','41 · Settings overview',()=>{base(11,false);go('settings')}],
+  ['settings-off','42–48 · Sound off, music on, animations and reduced motion',()=>{base(11,false);S.set={sfx:false,music:false,anim:true,rm:true};applySettings();go('settings','s-rm')}],
+  ['settings-anim-off','46 · 47 · Animations disabled',()=>{base(11,false);S.set.anim=false;applySettings();go('settings','s-anim')}],
+  ['reset-confirm','49 · Reset progress confirmation',()=>{base(11,false);go('settings','s-reset');openOv('reset',{},'rs-cancel')}],
+  ['reset-done','50 · Progress reset completed',()=>{base(11,false);go('settings');ACT['rs-ok']()}],
+  ['stats','51 · Statistics / progress overview',()=>{base(23,false);go('stats')}],
+  ['stats-empty','51 · Statistics, empty',()=>{reset();S.seen=true;go('stats')}]]],
+ ['E · Exceptional states',[
+  ['new-guard','New game with an unfinished board',()=>{base(11);S.page=0;go('levels','lv-5');later(ok,600)}],
+  ['corrupt','53 · Corrupted saved game recovery',()=>{base(11,false);go('menu');openOv('corrupt',{},'co-ok')}],
+  ['missing','54 · Missing or unavailable level data',()=>{base(40,false);S.missing=37;S.page=3;go('levels','lv-37');later(ok,600)}],
+  ['sleep','55 · TV sleep / interruption',()=>{gameAt(12,9);later(sleep,500)}],
+  ['resumed','56 · App resumed after backgrounding',()=>{gameAt(12,9);S.ov={t:'pause',wb:true};S.focus='p-resume';render()}],
+  ['daily-unavail','58 · Daily Challenge unavailable',()=>{base(11,false);S.dailyErr=true;go('daily')}],
+  ['no-audio','59 · No sound output',()=>{base(11,false);S.audio=false;$('#t-noaudio').checked=true;go('settings')}],
+  ['exit-app','Back on main menu (exit guard)',()=>{base(11);go('menu');later(back,500)}]]]
+];
+const SCMAP={};SCN.forEach(([,l])=>l.forEach(([id,n,f])=>SCMAP[id]={n,f}));
+function runScenario(id,keepFlow){if(!keepFlow)S.flow=null;const s=SCMAP[id];if(!s)return;
+  if(id!=='no-audio'){$('#t-noaudio').checked=false;}
+  s.f();if(id!=='no-audio')S.audio=!$('#t-noaudio').checked;panel();log(`Review jump · ${s.n}`);$('#scen').value=id;showTab('proto')}
+$('#scen').innerHTML='<option value="">Choose a screen or state…</option>'+SCN.map(([g,l])=>`<optgroup label="${g}">${l.map(([id,n])=>`<option value="${id}">${n}</option>`).join('')}</optgroup>`).join('');
+$('#scen').onchange=e=>{if(e.target.value)runScenario(e.target.value);e.target.blur()};
+
+/* ---------------- Tabs ---------------- */
+function showTab(t){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$$('main > .tab').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='proto')fit();if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}
+$$('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.addEventListener('click',e=>{const p=e.target.closest('[data-run]');if(p){const fl=p.dataset.flow;if(fl){S.flow=fl;runScenario(p.dataset.run,true)}else runScenario(p.dataset.run)}});
+
+/* ======================================================================
+   DOCUMENTATION CONTENT
+   ====================================================================== */
+const pv=id=>`<button class="pv" data-run="${id}">Preview</button>`;
+const SW=[['Ink ground','--bg','#12131C','Screen background','—'],['Panel','--surface','#1C1E2B','Board frame, cards, rows','—'],['Raised','--raised','#2A2D3F','Buttons, chips, pause sheet','Text ≈ 12:1'],['Text / focus','--ink · --focus','#F7F4EE','Words; focused buttons and the focus ring','≈ 17:1 on ground'],['Muted text','--ink2','#A3A6B8','Supporting copy and hints','≈ 7.6:1 on ground'],['Row 1 · Coral','--r1','#FF7A6B','Tiles 1–4 · also danger','Dark numbers ≈ 7:1'],['Row 2 · Sun','--r2','#FFC94A','Tiles 5–8 · also stars','Dark numbers ≈ 12:1'],['Row 3 · Mint','--r3','#43D6A1','Tiles 9–12 · also success','Dark numbers ≈ 10:1'],['Row 4 · Sky','--r4','#5CB8FF','Tiles 13–15 · info','Dark numbers ≈ 8:1'],['Daily · Tangerine','--daily','#FF8A3D','Daily Challenge colour','Dark text ≈ 8:1'],['Campaign · Cobalt','--accent','#7D8BFF','Campaign, progress links','Dark text ≈ 6:1'],['Tier · Normal','--t-norm','#A98CFF','Tiers: Beginner mint, Easy sky, Normal violet, Advanced sun, Expert coral','Dark text ≈ 7:1']];
+$('#swatches').innerHTML=SW.map(([n,v,h,u,c])=>`<div class="swc"><div class="c" style="background:${h}"></div><div class="t"><b>${n}</b><span>${h} · <code>${v}</code></span><div style="margin-top:4px">${u}</div><div style="color:var(--ink2);margin-top:2px;font-size:12px">${c}</div></div></div>`).join('');
+const TY=[['Logo','32','64','43','Space Grotesk 700','SHIFT wordmark'],['Display','40–44','80–88','53–59','Space Grotesk 700','Daily number, next-level card'],['Screen heading','22–30','44–60','29–40','Space Grotesk 700','Screen titles, results title'],['Stat value','26','52','35','Space Grotesk 700 tabular','Moves, time, totals'],['Tile number','23','46','31','Space Grotesk 700 tabular','Board tiles, dark on colour'],['Action','13','26','17','Inter 500 / 600','Pill buttons'],['Body','11–12','22–24','15–16','Inter 400','Dialog body, lede'],['Supporting','10','20','13','Inter 400','Sub-labels, hints'],['Caption','8.5–9','17–18','11–12','Inter 600','Chips, key caps · minimum size']];
+$('#typetable').innerHTML=TY.map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('');
+const tileS=(v,cls,cap,extra='')=>`<figure><div style="position:relative;width:88rem;height:88rem" class="${cls.includes('sel')?'gt sel':''}">${v?`<div class="face r${(v-1)>>2} ${cls.replace('sel','').replace('cur','')}" ${extra}>${v}</div>`:`<div class="ps ${cls.includes('hole')?'hole':''}" style="--x:0;--y:0;--c:88rem;--g:0rem"></div>`}${cls.includes('cur')?'<div class="cur" style="--x:0;--y:0;--c:88rem;--g:0rem"></div>':''}</div><figcaption>${cap}</figcaption></figure>`;
+$('#tilesamples').innerHTML=`<div class="z" style="display:flex;gap:40px;flex-wrap:wrap">${[
+  tileS(7,'','Default · face wears its home-row colour'),
+  tileS(7,'mv','Movable · arrow points to the empty cell','data-dir="r"'),
+  tileS(7,'sel mv cur','Selected + movable · white ring, 3 dp lift, dark arrow','data-dir="r"'),
+  tileS(9,'sel cur','Selected, not movable · ring and lift, no arrow'),
+  tileS(0,'hole','Empty space · near-black well'),
+  tileS(0,'hole cur','Empty cell selected · ring only'),
+  tileS(9,'sel cur','Invalid press · coral ring + wobble, 240 ms (reduced: ring only)','style="box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22),0 0 0 2rem var(--bg),0 0 0 3.5rem var(--danger);rotate:-5deg"'),
+  `<figure><div style="position:relative;width:88rem;height:88rem"><div class="face r3" style="box-shadow:inset 0 -5rem 0 rgba(0,0,0,.22),0 0 0 2rem var(--bg),0 0 0 3.5rem var(--ok)">15</div></div><figcaption>Solved · tiles hop 1 → 15, board gets a mint ring</figcaption></figure>`].join('')}</div>`;
+$('#btnsamples').innerHTML=`<div class="z" style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start">${[
+  ['','Default'],['f','Focused · white ring + cream fill + lift'],['pri','Primary (weight 600)'],['dis','Disabled · stays focusable'],['dis f','Disabled + focused'],['danger f','Destructive + focused']].map(([c,l])=>`<figure style="width:230rem"><div class="tbtn ${c}">${I.undo}<span>${c.includes('danger')?'Reset progress':'Undo'}</span>${c.includes('dis')?'<small>None</small>':''}</div><figcaption>${l}</figcaption></figure>`).join('')}</div>`;
+$('#cardsamples').innerHTML=`<div class="z" style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start">
+  <figure style="width:160rem"><div class="lcard"><div class="ltop"><span class="n">4</span></div><div><div class="stars">${stars(2)}</div><div class="t">Best 19 moves</div></div></div><figcaption>Solved level</figcaption></figure>
+  <figure style="width:160rem"><div class="lcard next"><div class="ltop"><span class="n">12</span><span class="chip ac">Next</span></div><div><div class="t">Normal</div></div></div><figcaption>Next unsolved level</figcaption></figure>
+  <figure style="width:160rem"><div class="lcard locked"><div class="ltop"><span class="n">13</span>${I.lock}</div><div><div class="t">Locked</div></div></div><figcaption>Locked · lock icon + label, not color alone</figcaption></figure>
+  <figure style="width:160rem"><div class="lcard f"><div class="ltop"><span class="n">7</span></div><div><div class="stars">${stars(3)}</div><div class="t">Best 22 moves</div></div></div><figcaption>Focused card</figcaption></figure>
+  <figure style="width:380rem">${tg('x','Sound effects','Slides, taps and the completion chime',true)}<div style="height:8rem"></div>${tg('x','Background music','Off by default',false).replace('class="srow','class="srow f')}<figcaption>Toggle row · On/Off text + knob position + color</figcaption></figure>
+  <figure style="width:440rem">${dlg('restart','','Restart Level 12?','The board returns to its starting layout. Your 23 moves and 1:42 will be cleared.','<div class="tbtn f" style="min-width:140rem;justify-content:center">Cancel</div><div class="tbtn" style="min-width:140rem;justify-content:center">Restart</div>')}<figcaption>Confirmation dialog · safe action focused by default</figcaption></figure>
+  <figure><div id="toastS" style="background:#252e3b;border-radius:20rem;padding:8rem 18rem;font-size:10rem">Move undone · 22 moves</div><figcaption>Toast · 2.2 s, bottom center, announced politely</figcaption></figure></div>`;
+const MO=[['Tile slide','160 ms, ease-out (0.2, 0.7, 0.2, 1)','90 ms','Instant'],['Focus move (cursor, card, button)','120 ms white ring + 2–3 dp lift','120 ms, ring only','Instant'],['Button press','110 ms scale 0.98','Same','None'],['Screen transition','220 ms fade + 6 dp rise','120 ms fade only','Instant'],['Dialog / pause overlay','200 ms fade + 5 dp scrim blur','Same','Instant'],['Invalid move','240 ms wobble with a coral ring','240 ms coral ring, no movement','Message line only'],['Board solved','Tiles hop 1 → 15 at 40 ms stagger, mint ring, ~1.15 s, then results','~0.5 s, ring only','0.25 s'],['Results stars','300 ms pop, 200 ms stagger','Fade','Static'],['Next-level card','900 ms with progress line','600 ms','400 ms'],['Welcome demo board','Tile slides every 1.1 s','Static','Static'],['Locked level','240 ms card shake','Outline only','Toast only']];
+$('#motiontable').innerHTML=MO.map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('');
+
+const MX=[['Welcome','y','y','y','—','—','Demo board','—'],['How to play','y','y','y','—','—','—','—'],['Main menu','y','y','y','No saved game · new player','Corrupt save dialog','—','New game guard'],['Level selection','y','y','y (paging)','—','Locked, missing level','Page change','—'],['Daily Challenge','y','y','y','Not played','Unavailable (clock)','—','Replay note'],['Gameplay','y','y','y','Undo empty','Invalid move','Slide, solve, restore','Restart, leave'],['Pause','y','y','y','—','Welcome back','—','—'],['Results','y','y','y','—','—','Stars, next level','—'],['Campaign complete','y','y','y','—','—','—','—'],['Settings','y','y','y','—','No audio output','—','Reset ×2'],['Statistics','y','y','—','No puzzles solved','—','—','—']];
+$('#matrix').innerHTML=MX.map(r=>`<tr>${r.map((c,i)=>`<td>${i===0?'<b>'+c+'</b>':c==='y'?'<span class="yy">✓</span>':c==='—'?'<span class="na">—</span>':c}</td>`).join('')}</tr>`).join('');
+
+const INV=[
+['A · First launch and main navigation'],
+[1,'First launch / Welcome','Big headline, three coloured how-to steps, tilted animated board. One action: Start playing. Back arms the exit guard.','welcome'],
+[2,'How to Play','Three illustrated steps: choose, slide, solve. Separates highlight movement from tile movement explicitly. Reachable later from Settings.','howto'],
+[3,'Home hub · default','Header chips (stars, levels). Tangerine Daily card with week row and today\'s board; coloured cards for Continue, Levels, Progress, Settings. Default focus is the first card.','menu-progress'],
+[4,'Home hub · game in progress','Continue is the first card, in cobalt, with level, moves and time.','menu-progress'],
+[5,'Home hub · no saved game','Continue is replaced by Start game / Play next level, naming the level.','menu-nosave'],
+[6,'Home hub · campaign completed','Header chip reads Campaign complete; the first card becomes Replay levels.','menu-complete'],
+[7,'Level selection','Levels path: 10 square nodes per view on a dotted line, chapter banners in tier colours, detail card for the focused level.','levels'],
+[8,'Level selection · locked','Locked nodes stay focusable, dimmed with a "Locked" label. OK wobbles the node and explains the unlock rule.','levels-locked'],
+[9,'Level selection · completed','Solved nodes show their stars; the next level breathes gently and is labelled Next.','levels-done'],
+[10,'Daily Challenge','Full-height tangerine panel with Daily #N, board and targets; month calendar and streak (proposed) on the right.','daily'],
+[11,'Daily Challenge · already completed','Official result card (stars, moves, time). Replay is labelled "Practice only".','daily-done'],
+[12,'Daily Challenge · replay','Game header reads "replay · official result kept"; Best card shows the official result.','daily-replay'],
+['B · Gameplay'],
+[13,'Initial board','Highlight starts on a tile next to the empty cell. Timer shows "starts on first move".','game-initial'],
+[14,'Normal active state','Moves, running time, best record, live star pace (3★/2★ rows turn to "Missed").','game-active'],
+[15,'Selected tile','1.5 dp accent ring with surface gap, lighter fill, 1.04 scale; message line names the tile.','game-movable'],
+[16,'Movable tile','Every tile next to the empty cell shows a small arrow pointing at the gap; accent when selected.','game-movable'],
+[17,'Non-movable tile','Selected without arrow; message: "Tile 9 · not next to the empty space".','game-nonmovable'],
+[18,'Empty cell','Recessed cell with hairline outline; can be highlighted; OK gives a gentle hint only.','game-empty'],
+[19,'Successful movement','Tile slides into the gap, move count +1, soft tick, auto-save. Highlight stays on its cell.','game-move'],
+[20,'Invalid movement','Tile shakes, message explains the rule, low tone. Board and move count unchanged.','game-invalid'],
+[21,'Tile movement animation','160 ms slide; during it the D-pad still moves focus and at most one OK is buffered.','game-move'],
+[22,'Undo available','Undo button active, message "Undo your last move".','game-undo-avail'],
+[23,'Undo executed','Previous board restored with a slide, moves −1, toast confirms.','game-undo-done'],
+[24,'Undo unavailable','Button dimmed with "None", still focusable; pressing gives a toast and no change.','game-undo-none'],
+[25,'Restart confirmation','Dialog states what is lost (moves, time). Cancel is the default focus. Skipped at 0 moves.','game-restart'],
+[26,'Pause menu','Board dimmed under a scrim; Resume (default), Restart level, Main menu. Timer stopped.','game-pause'],
+[27,'Resume','Back or Resume returns focus to the board at the same cell; timer continues.','game-resume'],
+[28,'Exit to main menu confirmation','Reassures that the board is saved and how to continue. Keep playing is default.','game-exit'],
+[29,'Rapid remote input','Repeated OK cannot bounce a tile back: the second press lands on the now-empty cell. Extra presses during a slide are dropped.','game-rapid'],
+[30,'Game restored after interruption','Continue restores board, moves, time and undo history; info message confirms.','game-restored'],
+['C · Completion and results'],
+[31,'One-star completion','One gold star, two outlines; advice line gives both thresholds.','res-1'],
+[32,'Two-star completion','Two stars; advice gives the three-star target.','res-2'],
+[33,'Three-star completion','Three stars pop in sequence; "Excellent efficiency."','res-3'],
+[34,'New personal best','Accent chips for new best moves / time with the previous value.','res-best'],
+[35,'Improved star rating','Gold chip "Improved ★★ → ★★★".','res-improved'],
+[36,'No new personal best','Neutral chip states the standing record; no negative language.','res-norecord'],
+[37,'Daily Challenge completed','"Official result for today" chip; actions Main menu / Replay. Replays show the kept official result.','res-daily'],
+[38,'Campaign completed','Dedicated screen after the first clear of the last unsolved level: totals and three next steps.','campaign-done'],
+[39,'Next-level transition','Short card with level, tier and three-star target, then the board.','next-trans'],
+[40,'Replay level','Replay restarts the same level immediately, no confirmation (nothing to lose).','replay'],
+['D · Settings and progression'],
+[41,'Settings overview','Four toggles, How to play, Reset progress; About panel.','settings'],
+[42,'Sound effects enabled','Toggle reads On, knob right, accent pill.','settings'],
+[43,'Sound effects disabled','Toggle reads Off; all feedback still visible.','settings-off'],
+[44,'Background music enabled','Plays a quiet ambient loop (placeholder).','settings'],
+[45,'Background music disabled','Default state.','settings'],
+[46,'Animations enabled','Default.','settings'],
+[47,'Animations disabled','All motion instant; Reduced motion row dims and explains why.','settings-anim-off'],
+[48,'Reduced motion enabled','Shorter slides, no scale or shake; defaults to the TV accessibility setting.','settings-off'],
+[49,'Reset progress confirmation','States exactly what is lost and what is kept; Cancel default; destructive label in danger color.','reset-confirm'],
+[50,'Progress reset completed','Success confirmation, then main menu as a new player.','reset-done'],
+[51,'Statistics / progress overview','Six totals and per-tier progress bars; empty state when nothing is solved.','stats'],
+['E · Exceptional states'],
+[52,'No saved game','Same as 05: Continue removed, Start game primary.','menu-nosave'],
+[53,'Corrupted saved game recovery','Dialog on launch: board cleared, progress safe. Lands on the no-save menu.','corrupt'],
+[54,'Missing or unavailable level data','Dialog from Level selection; returns focus to the same card.','missing'],
+[55,'TV sleep / interruption','State saved, timer frozen. Wakes into the Welcome back pause.','sleep'],
+[56,'App resumed after backgrounding','Auto-pause with "Welcome back"; never resumes play by itself.','resumed'],
+[57,'Invalid movement feedback','Shake + message + tone; each works alone (motion off, sound off).','game-invalid'],
+[58,'Daily Challenge unavailable','Explains the clock problem and that campaign levels still work.','daily-unavail'],
+[59,'No sound output','Settings note; toggles keep their values. Gameplay is unchanged.','no-audio'],
+[60,'Final campaign level completion','Level 50 results with "Final level solved" and Continue to the campaign screen.','res-final']];
+$('#invtable').innerHTML=INV.map(r=>r.length===1?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${String(r[0]).padStart(2,'0')}</td><td><b>${r[1]}</b></td><td>${r[2]}</td><td>${pv(r[3])}</td></tr>`).join('');
+
+const FLOWS=[
+ {k:'A',n:'First-time player',start:'welcome',steps:[['welcome','Welcome'],['howto','How to Play'],['menu','Main Menu'],['trans','New Game'],['game','Gameplay'],['results','Completion'],['trans','Next Level']]},
+ {k:'B',n:'Returning player',start:'menu-progress',steps:[['menu','Main Menu'],['menu','Continue'],['game','Restored board'],['game','Gameplay']]},
+ {k:'C',n:'Campaign progression',start:'menu-nosave',steps:[['menu','Main Menu'],['levels','Level Selection'],['trans','Unlocked level'],['game','Gameplay'],['results','Results'],['trans','Next Level']]},
+ {k:'D',n:'Daily challenge',start:'menu-nosave',steps:[['menu','Main Menu'],['daily','Daily Challenge'],['game','Gameplay'],['results','Results'],['daily','Completed Daily']]},
+ {k:'E',n:'Pause and resume',start:'game-active',steps:[['game','Gameplay'],['pause','Pause'],['pause','Resume'],['game','Gameplay']]},
+ {k:'F',n:'Restart',start:'game-active',steps:[['game','Gameplay'],['restart','Restart'],['restart','Confirmation'],['game','Initial board']]},
+ {k:'G',n:'Leave gameplay',start:'game-active',steps:[['game','Gameplay'],['pause','Pause'],['exit','Main Menu'],['menu','Saved game']]},
+ {k:'H',n:'Reset progress',start:'settings',steps:[['settings','Settings'],['reset','Reset Progress'],['reset','Confirmation'],['resetdone','Reset completed'],['menu','Main Menu']]},
+ {k:'I',n:'Final level',start:'flow-final',steps:[['game','Level 50'],['game','Gameplay'],['results','Completion'],['campaign','Campaign Completed'],['stats','Statistics / Replay']]}];
+SCMAP['flow-final']={n:'Flow I · Level 50, one move from solved',f:()=>{base(49,false);const g=makeGame('campaign',50);nearSolve(g);g.hist=[];g.moves=t3(g.D)-1;g.el=212000;S.g=g;persist();go('game','board')}};
+const HOW={A:'Press OK on Get started, then Start playing, Start game. Solve or use “Near-solve board”, then Next level.',B:'Press OK on Continue.',C:'Move to Levels, OK, pick level 12 (Next), play, then Next level.',D:'Move to Daily Challenge, OK, Play; use Near-solve to finish quickly.',E:'Press Back, then OK on Resume.',F:'Move right to Restart, OK, then move to Restart in the dialog and press OK.',G:'Press Back, move to Main menu, OK, then Main menu again.',H:'Move to Reset progress, OK, move right to Reset progress, OK, then OK.',I:'Press OK to slide tile 15. Then Continue → View statistics or Replay levels.'};
+$('#flowlist').innerHTML=FLOWS.map(f=>`<div class="fcard"><h4>Flow ${f.k} · ${f.n}<button class="pv" data-run="${f.start}" data-flow="${f.k}">Start flow in prototype</button></h4><div class="flowrow">${f.steps.map(s=>`<span>${s[1]}</span>`).join('<i>→</i>')}</div><p style="margin:6px 0 0;color:var(--ink2);font-size:14px">${HOW[f.k]}</p></div>`).join('');
+const NM=[['Welcome','How to play','Exit guard (press twice)','Get started'],['How to play','Main menu (first run) or Settings','Welcome / Settings','Start playing'],['Home hub','Daily card · Continue/Start · Levels · Progress · Settings','Exit guard: toast, second press within 2 s closes','First card (Continue, else Start game)'],['Level selection (path)','Unlocked level → chapter card → game; locked → feedback. ◀ ▶ walk the path across pages, ▲ ▼ jump chapter','Home (focus Levels)','Next unsolved level'],['Daily Challenge','Play / Continue / Replay','Main menu (focus Daily)','Play or Back to menu'],['Gameplay · board','Slide selected tile','Pause','Tile next to the empty cell'],['Gameplay · actions','Undo / Restart dialog / Pause','Pause','—'],['Pause','Resume · Restart dialog · Leave dialog','Resume','Resume'],['Restart dialog','Restart → initial board','Cancel (back to pause if opened there)','Cancel'],['Leave dialog','Main menu, game saved','Back to pause','Keep playing'],['Results','Next level / Replay / Levels (daily: Main menu / Replay)','Levels (daily: Main menu)','Next level'],['Campaign complete','Statistics / Replay levels / Main menu','Main menu','View statistics'],['Settings','Toggle · How to play · Reset dialog','Main menu (focus Settings)','Sound effects'],['Reset dialog','Reset → confirmation → Main menu','Cancel','Cancel'],['Statistics','Back','Origin screen','Back']];
+$('#navmap').innerHTML=NM.map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('');
+
+const EDGE=[['Selecting a non-movable tile','Highlight is allowed anywhere. The message line names the tile and says it is not next to the gap; no arrow is drawn on it.','game-nonmovable'],['Pressing OK on a non-movable tile','Shake (or outline pulse), explanatory message, low tone. Board, move count and undo history are untouched.','game-invalid'],['Pressing OK repeatedly','The first press slides the tile; the highlight stays on that cell, which is now empty, so the next press is a harmless hint. Tiles can never bounce back.','game-rapid'],['D-pad input during tile animation','Focus moves immediately. Only board changes are serialized: one OK (or Undo) is buffered and runs when the slide ends; more are dropped.','game-rapid'],['Undo without previous moves','Undo is dimmed with "None" but stays focusable; pressing gives a toast, no state change.','game-undo-none'],['Restarting an unfinished puzzle','Confirmation lists what is lost; Cancel is default. At 0 moves no dialog appears, just a toast.','game-restart'],['Restarting a completed puzzle','Input locks the moment the board is solved; Replay on the results screen starts again without a dialog because nothing can be lost.','replay'],['Leaving a game with progress','Progress is never unsaved: auto-save after every move and at pause, sleep and backgrounding. The leave dialog says so.','game-exit'],['Starting a new game over an unfinished one','Dialog names the unfinished board and confirms stars and solved levels are kept. Skipped when the board has 0 moves or is the same level.','new-guard'],['Returning after TV sleep','Timer frozen while asleep (monotonic clock, paused). Wakes into a “Welcome back” pause, never straight into play.','sleep'],['App interruption / backgrounding','Auto-pause plus save. On relaunch, Continue restores board, moves, time and undo history.','resumed'],['Missing saved progress','Continue is removed from the menu; Start game takes its place.','menu-nosave'],['Corrupted saved progress','One dialog on launch; the bad board is dropped, campaign progress kept. Never overwrites progress silently.','corrupt'],['Missing level data','Dialog from the level card; focus returns to the same card.','missing'],['Attempting to open a locked level','Card shakes, toast states the unlock rule (“Solve Level 13 to unlock Level 14”).','locked-attempt'],['Replaying a completed Daily Challenge','Allowed and labelled “Practice only”; the in-game header and the result say the official result is kept.','res-daily-replay'],['Daily unavailable','Shown only when the TV clock is clearly wrong; explains the fix, campaign still playable.','daily-unavail'],['Resetting all campaign progress','Two steps, Cancel default, destructive color, explicit list of what is cleared; settings kept.','reset-confirm'],['Completing with 1, 2 or 3 stars','Same results layout; star count, advice line and chips change.','res-1'],['Improving a previous record','Chips name what improved and the old value; stars, moves and time are tracked independently.','res-improved'],['Completing the final campaign level','“Final level solved”, then a dedicated Campaign complete screen.','res-final'],['Reduced motion','No scale, no shake, shorter slides and fades. Every animated cue has a static equivalent.','settings-off'],['Playing without sound','Every sound is paired with a visual cue; Settings explains when no output is detected.','no-audio'],['Back on the main menu or welcome','First press shows “Press BACK again to exit”; only a second press within 2 s closes the app.','exit-app'],['Completion during a transition','After the winning slide, input is ignored until the results screen; pause cannot interrupt the celebration.','game-move'],['Daily puzzle crossing 00:00 UTC','Not prototyped. Recommendation in Handoff, decision 7.','']];
+$('#edgetable').innerHTML=EDGE.map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c?pv(c):'<span style="color:var(--ink2)">Open question</span>'}</td></tr>`).join('');
+
+const Q=[['New Game meaning','“New game” starts the next unsolved level. It asks for confirmation only when an unfinished board with at least one move exists, and it never touches stars or solved levels.'],['Unlock rule','Linear: solving level N with any star count unlocks N + 1. Replays never re-lock anything.'],['Timer start','The timer starts on the first slide, not when the board appears, so reading the board is free. It pauses on pause, sleep and backgrounding.'],['Initial and post-move highlight','The highlight starts on a tile next to the empty cell. After a slide it stays on its cell (now empty), so focus and puzzle movement never mix.'],['Undo during the game is unlimited','Every move can be undone back to the start, and each undo lowers the move count as the product spec requires. Undo is not penalized.'],['Three stars may be unattainable on some boards','1.25 × D can be below the true optimum, because Manhattan distance is only a lower bound. Recommendation: solve each of the 50 campaign boards offline at build time (IDA*) and flag any board where optimal > 1.25 × D for review. Changing the thresholds needs your approval.'],['Daily Challenge across 00:00 UTC','Recommendation: a Daily board belongs to the UTC date it was started. Finishing it after midnight records the result for that date, and the new day’s puzzle becomes available on the Daily screen.'],['Danger color token','Add #F2917F for the one destructive action and for warning icons; the provided palette has none.'],['Statistics counters','Statistics needs three new persisted totals: moves, play time and Daily solves. Without them the screen can show only levels and stars.'],['Exiting from the root screen','Double-press Back (toast between presses) instead of an exit dialog. This is faster and still prevents accidental exits.'],['Background music asset','The prototype uses a synthesized placeholder. Shipping needs an original or licensed loop. It stays off by default.'],['When the Daily is “unavailable”','Only when the TV clock is earlier than the app’s release date or otherwise implausible. Otherwise Daily always works offline.']];
+$('#questions').innerHTML=Q.map((q,i)=>`<div><b>${i+1}. ${q[0]}.</b> ${q[1]}</div>`).join('');
+const DIM=[['Canvas','960 × 540','Android TV standard; 1080p = 2 px/dp, 720p ≈ 1.33 px/dp. Same layout at both, verified in the prototype’s 1280 × 720 mode'],['Safe area','48 horizontal · 27 vertical','All text and focusable items inside'],['Board','392 × 392 · radius 16','Centered at x = 284 dp, y = 64 dp'],['Tile','88 × 88 · gap 8 · radius 14','Space Grotesk 23 dp / 700, dark on its row colour; 5 dp bottom lip; lifts 3 dp when selected'],['Focus cursor','88 × 88 + 2.5 surface gap + 2 white ring','Moves with 120 ms; hidden when focus leaves the board'],['Movable arrow','7 × 8 triangle, 6 inset from edge','Points to the empty cell; accent when selected'],['Side columns','190 wide each, 9 gap','Left: Moves, Time, Best, Star pace · Right: Undo, Restart, Pause'],['Button','34 high · pill · padding 17 · gap 9','Raised #2A2D3F; focused = cream fill, dark text, white ring'],['Menu column','360 wide; buttons 8 apart','Hero board 80 dp tiles'],['Level card','≈160 × 118 · gap 16 · radius 10','Number 24 dp; stars 14 dp; 5 × 2 per page'],['Settings row','min 44 high · 560 wide · radius 8','Switch 30 × 17, knob 12'],['Dialog','440 wide (pause 340) · padding 24/26 · radius 22','Confirmations are light cream cards; pause is a dark raised sheet'],['Toast','Pill, padding 8/18, bottom 44','10 dp text, 2.2 s'],['Stat card','padding 10/14 · radius 10','Value 22–26 dp tabular']];
+$('#dimtable').innerHTML=DIM.map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('');
+const INT=[['Focus ≠ movement','D-pad only moves the highlight. OK is the only key that changes the board.'],['Board edges','No wrap. Right from the last column jumps to the action column (rows 1–2 → Undo, row 3 → Restart, row 4 → Pause). Left from any action returns to the board at the previous cell.'],['Spatial navigation','Everywhere else focus moves to the nearest focusable item in the pressed direction (primary distance + 2 × cross-axis offset). Never rely on Compose defaults; set explicit focus requesters for these exits.'],['Level paging','Right at column 5 / Left at column 1 changes page and keeps the row.'],['Dialogs','Trap focus; the safe action is the default; Back = the safe action.'],['Back','Gameplay → Pause · Pause → Resume · dialogs → cancel · screens → their parent · root → double-press exit guard.'],['Disabled actions','Remain focusable and explain themselves on OK; never remove items from the focus path mid-game.'],['State cues never color-only','Selection: ring + scale + fill. Movable: arrow. Locked: icon + text. Toggles: On/Off text + knob. Stars: filled vs outline shape.'],['Restore focus','Returning to a screen focuses the item that led away from it (e.g. back to Levels lands on the played level).']];
+$('#inttable').innerHTML=INT.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('');
+const TT=[['OK during a slide','Buffer exactly one; it targets the cell selected at press time. Further presses are dropped.'],['Undo during a slide','Buffered the same way (shares the single slot).'],['D-pad during a slide','Applied immediately; focus is never blocked.'],['Held D-pad','System key repeat moves focus; clamps at the board edge.'],['After the solving move','All board input ignored; results appear after the celebration.'],['Timer','Monotonic (elapsedRealtime). Runs only on Gameplay with no overlay, after the first move, while the app is in the foreground.']];
+$('#timetable').innerHTML=TT.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('');
+const TR=[['Any screen → any screen','220 ms crossfade with 6 dp upward settle; no horizontal slides (they imply spatial hierarchy the remote does not have)'],['Gameplay → Pause / dialogs','Scrim fades in over 200 ms; board stays visible but dimmed and blurred'],['Results → Next level','Next-level card (900 ms) → board'],['Level page change','Grid re-enters with the standard screen transition; focus keeps its row'],['Solved board → Results','Success sweep, then screen transition'],['Reduced motion','All of the above become 120 ms fades']];
+$('#transtable').innerHTML=TR.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('');
+const PS=[['mode, level, daily date','Continue label, which record the result updates'],['board, initial board','Exact restore; Restart target'],['undo history (move list preferred over board copies)','Undo after restore'],['move count, accumulated active ms','Stats and stars continue exactly'],['selected cell','Focus returns to the same cell'],['Manhattan D of the initial board','Computed once; star thresholds stable'],['per level: best stars, best moves, best time','Independent records'],['daily: date + official result','Replays never overwrite'],['totals: moves, time, solves, daily solves','Statistics (needs approval)'],['settings + schema version','Safe migration and corruption detection']];
+$('#persisttable').innerHTML=PS.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td></tr>`).join('');
+const CP=[['No saved game','—','Continue removed; “Start game · Level N”'],['Statistics empty','No puzzles solved yet','Solve your first level and your records will appear here.'],['Daily not played','—','Not played yet · a new puzzle arrives every day at 00:00 UTC'],['Undo empty','—','Button “None”; toast “Nothing to undo yet”'],['Invalid move','—','“Tile 9 can’t move · only tiles next to the empty space slide”'],['Locked level','—','“Solve Level 13 to unlock Level 14”'],['Corrupt save','We couldn’t restore your last game','The saved board was damaged, so it was cleared to keep things safe. Your solved levels, stars and settings are fine. [OK]'],['Missing level','Level 37 couldn’t be loaded','This level’s data isn’t available in this version of SHIFT. Your progress is safe… [Back to levels]'],['Daily unavailable','Today’s puzzle isn’t available','The date on this TV looks incorrect… Check Date & time in your TV’s settings. Campaign levels still work.'],['No audio','—','No audio output detected. Sound settings are kept and apply when audio is available. Every sound has a visual equivalent.'],['After sleep','Welcome back','Your game was paused while SHIFT was away. Nothing was lost; the timer did not run.']];
+$('#copytable').innerHTML=CP.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+/* ---------------- Boot ---------------- */
+reset();go('welcome');fit();
+
+log('Prototype ready · first launch');
+}
+</script>
+<style>
+/* Game-only build: no review panel, remote, docs or tabs */
+header.top,.panel,.sbar,main>.doc,#safe{display:none!important}
+html,body{background:#000;height:100%;overflow:hidden}
+.proto.on{display:block!important;height:100vh!important;min-height:0!important}
+.stagewrap{padding:0!important;height:100vh;min-height:0!important}
+#fit{height:100vh;min-height:0!important}
+#tv{border-radius:0;box-shadow:none}
+</style>
+</body>
+</html>
