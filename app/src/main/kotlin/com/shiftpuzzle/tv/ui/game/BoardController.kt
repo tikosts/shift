@@ -81,6 +81,11 @@ class BoardController(
 
     fun undo() = press(BoardAction.Undo)
 
+    /** Forgets a buffered OK/Undo, e.g. when an overlay opens so nothing slides while it is showing. */
+    fun dropPendingInput() {
+        buffer = buffer.cleared()
+    }
+
     /** Back to the starting board: no moves, no undo history, highlight on a movable tile. */
     fun restart() {
         animationJob?.cancel()

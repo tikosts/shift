@@ -87,6 +87,7 @@ fun GameBoard(
     onOk: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     ShiftBoard(
@@ -101,7 +102,10 @@ fun GameBoard(
             .testTag(BoardTags.BOARD)
             .semantics { contentDescription = describeCell(state.board, state.selected) }
             .focusRequester(focusRequester)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                onFocusChange(it.isFocused)
+            }
             .onKeyEvent { event ->
                 val direction = when (event.key) {
                     Key.DirectionUp -> Direction.Up

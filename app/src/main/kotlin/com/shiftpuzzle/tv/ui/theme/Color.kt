@@ -48,6 +48,20 @@ object ShiftColors {
     val DialogSurface = Color(0xFFF7F4EE)
     val DialogButton = Color(0xFFE4E0D8)
 
+    /** Body text on a light dialog. */
+    val DialogBody = Color(0xFF3E4052)
+
+    /** Label of a destructive button inside a light dialog. */
+    val DialogDanger = Color(0xFFC2402F)
+
+    /** Unfocused button on the dark pause sheet, and body text there. */
+    val SheetButton = Color(0xFF363A50)
+    val SheetBody = Color(0xFFC9CBD8)
+
+    /** Focused disabled pill, and the small label ("None") on a focused pill. */
+    val DisabledFocused = Color(0xFFC9C6BF)
+    val FocusedSmallText = Color(0xFF4A4C5E)
+
     private val rows = listOf(Row1Coral, Row2Sun, Row3Mint, Row4Sky)
 
     /** Colour of a numbered tile = colour of its home row: row = (value - 1) / 4. */

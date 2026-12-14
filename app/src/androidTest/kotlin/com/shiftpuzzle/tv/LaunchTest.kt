@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.shiftpuzzle.tv.ui.TestTags
+import com.shiftpuzzle.tv.ui.game.GameTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -21,9 +22,9 @@ class LaunchTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchesIntoThemedScreenWithLogo() {
+    fun launchesIntoThemedGameScreen() {
         compose.onNodeWithTag(TestTags.ROOT).assertIsDisplayed()
-        compose.onNodeWithTag(TestTags.LOGO).assertIsDisplayed()
+        compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
     }
 
     @Test

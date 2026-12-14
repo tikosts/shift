@@ -4,12 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shiftpuzzle.tv.domain.GameRules
 import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.domain.StarRules
 import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 
 /**
- * Gameplay state holder. M3 scope: a campaign level's board and its interaction; the timer, star pace,
- * persistence and solved sequence arrive in M4–M6.
+ * Gameplay state holder for a campaign level. M4 scope: board, clock, pause, restart. Persistence,
+ * the solved sequence and results arrive in M5–M6.
  */
 class GameViewModel(level: Int) : ViewModel() {
 
@@ -19,7 +20,9 @@ class GameViewModel(level: Int) : ViewModel() {
 
     val spec = checkNotNull(LevelCatalog.level(level)) { "Unknown level $level" }
 
-    val board = BoardController(
+    val starRules: StarRules = StarRules.Default
+
+    val game = GameController(
         initial = GameRules.start(GameMode.Campaign(level), spec.board),
         scope = viewModelScope,
         slideMillis = { motion.tileSlideMs },

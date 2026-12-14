@@ -49,7 +49,19 @@ object ShiftDimens {
     val NodeRingWidth = 3.dp
     const val NODE_FOCUS_SCALE = 1.1f
 
+    // Gameplay screen
+    val GameColumnGap = 27.dp
+    val GameSideGap = 9.dp
+    val GameCardPaddingHorizontal = 15.dp
+    val GameCardPaddingVertical = 13.dp
+    val PaceBarHeight = 7.dp
+    val ActionColumnWidth = 150.dp
+
     // Overlays
+    val ConfirmDialogPaddingHorizontal = 26.dp
+    val ConfirmDialogPaddingVertical = 24.dp
+    val DialogIconTile = 30.dp
+    val PauseSheetPadding = 24.dp
     val ConfirmDialogWidth = 440.dp
     val PauseSheetWidth = 340.dp
     val ToastBottom = 44.dp

@@ -62,6 +62,9 @@ object ShiftType {
     /** Dialog title. */
     val DialogTitle = grotesk(19.sp)
 
+    /** Value inside a gameplay Moves/Time pill. */
+    val PillValue = grotesk(13.5.sp, tabular = true)
+
     val StatValue = grotesk(32.sp, tabular = true)
 
     /** Level node numbers, smaller stat values. */
@@ -96,7 +99,7 @@ object ShiftType {
             "DisplayLarge" to DisplayLarge, "DisplayMedium" to DisplayMedium, "DisplaySmall" to DisplaySmall,
             "Headline" to Headline, "HeadingLarge" to HeadingLarge, "Heading" to Heading,
             "HeadingSmall" to HeadingSmall, "DialogTitle" to DialogTitle,
-            "StatValue" to StatValue, "StatValueSmall" to StatValueSmall,
+            "PillValue" to PillValue, "StatValue" to StatValue, "StatValueSmall" to StatValueSmall,
             "CardTitle" to CardTitle, "CardTitleSmall" to CardTitleSmall,
             "Button" to Button, "ButtonSmall" to ButtonSmall,
             "BodyLarge" to BodyLarge, "Body" to Body, "BodySmall" to BodySmall,

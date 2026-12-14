@@ -3,20 +3,18 @@ package com.shiftpuzzle.tv.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
-import com.shiftpuzzle.tv.ui.components.ShiftLogo
-import com.shiftpuzzle.tv.ui.game.BoardPreviewScreen
+import com.shiftpuzzle.tv.ui.game.GameScreen
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
-import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftTheme
-import com.shiftpuzzle.tv.ui.theme.ShiftType
 
-/** App root. M3: the temporary board screen; navigation and the real screens arrive in later milestones. */
+/**
+ * App root. M4: the gameplay screen on Level 1; navigation, the hub and the other screens arrive in
+ * later milestones (the logo returns with the Welcome and Home screens).
+ */
 @Composable
 fun ShiftApp() {
     Box(
@@ -25,15 +23,7 @@ fun ShiftApp() {
             .background(ShiftColors.Background)
             .testTag(TestTags.ROOT),
     ) {
-        BoardPreviewScreen(level = 1)
-        ShiftLogo(
-            textSize = ShiftType.LogoSmall.fontSize,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                // Overscan-safe area (the design spec §1).
-                .padding(horizontal = ShiftDimens.SafeHorizontal, vertical = ShiftDimens.SafeVertical)
-                .testTag(TestTags.LOGO),
-        )
+        GameScreen(level = 1)
     }
 }
 
