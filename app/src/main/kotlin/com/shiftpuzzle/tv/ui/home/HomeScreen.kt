@@ -42,6 +42,7 @@ import com.shiftpuzzle.tv.ui.board.ShiftBoard
 import com.shiftpuzzle.tv.ui.components.FocusCard
 import com.shiftpuzzle.tv.ui.components.HintRow
 import com.shiftpuzzle.tv.ui.components.ShiftLogo
+import com.shiftpuzzle.tv.ui.components.rememberExitGuard
 import com.shiftpuzzle.tv.ui.components.ToastPill
 import com.shiftpuzzle.tv.ui.game.displayName
 import com.shiftpuzzle.tv.ui.game.moveCountText
@@ -126,17 +127,7 @@ fun HomeScreen(
     var focusedNow by remember { mutableStateOf(initialFocus) }
     LaunchedEffect(active) { if (active) focus(focusedNow) }
 
-    // Back: first press shows a toast, a second within the window leaves the app.
-    var exitArmed by remember { mutableStateOf(false) }
-    BackHandler(enabled = active) {
-        if (exitArmed) onExit() else exitArmed = true
-    }
-    LaunchedEffect(exitArmed) {
-        if (exitArmed) {
-            delay(EXIT_WINDOW_MS)
-            exitArmed = false
-        }
-    }
+    val exitArmed = rememberExitGuard(enabled = active, onExit = onExit)
 
     val column = listOf(HomeFocus.Primary, HomeFocus.Levels, HomeFocus.Progress, HomeFocus.Settings)
     fun cardDirections(self: HomeFocus): (Direction) -> Boolean = { direction ->
@@ -248,9 +239,6 @@ fun HomeScreen(
         if (exitArmed) ToastPill("Press BACK again to exit SHIFT", Modifier.testTag(HomeTags.TOAST))
     }
 }
-
-/** How long a first Back press waits for a second one. */
-const val EXIT_WINDOW_MS = 2_200L
 
 @Composable
 private fun Chip(text: String) {

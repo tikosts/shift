@@ -70,6 +70,12 @@ object ShiftDimens {
     val LevelNodeLabelGap = 10.dp
     val LevelDetailSquare = 44.dp
 
+    // Welcome and How to play
+    val WelcomeBoardTile = 78.dp
+    val WelcomeBoardGap = 9.dp
+    val HowToTile = 40.dp
+    val HowToWellHeight = 90.dp
+
     // Results screen
     val ResultsStarSide = 50.dp
     val ResultsStarCentre = 70.dp

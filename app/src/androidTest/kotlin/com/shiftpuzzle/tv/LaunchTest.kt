@@ -3,7 +3,9 @@ package com.shiftpuzzle.tv
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import com.shiftpuzzle.tv.ui.welcome.WelcomeTags
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.shiftpuzzle.tv.ui.TestTags
@@ -22,9 +24,11 @@ class LaunchTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchesIntoTheHomeScreen() {
+    fun launchesIntoWelcomeOrHome() {
+        // A fresh install shows Welcome; a device that has already been through it shows Home.
         compose.onNodeWithTag(TestTags.ROOT).assertIsDisplayed()
-        compose.onNodeWithTag(HomeTags.SCREEN).assertIsDisplayed()
+        val welcome = compose.onAllNodesWithTag(WelcomeTags.SCREEN).fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(if (welcome) WelcomeTags.SCREEN else HomeTags.SCREEN).assertIsDisplayed()
     }
 
     @Test

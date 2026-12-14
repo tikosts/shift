@@ -11,6 +11,8 @@ data class AppSettings(
     val music: Boolean = false,
     val animations: Boolean = true,
     val reducedMotion: Boolean = false,
+    /** False until the player has been through Welcome and How to play once. Kept by Reset progress. */
+    val welcomeSeen: Boolean = false,
 ) {
     /** Animations off wins; otherwise reduced motion picks the calmer set. */
     val motionMode: MotionMode

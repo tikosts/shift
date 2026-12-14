@@ -43,10 +43,27 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `welcome is unseen by default and round trips`() {
+        assertFalse(AppSettings().welcomeSeen)
+        val seen = AppSettings(welcomeSeen = true)
+        assertEquals(SettingsDecoded.Ok(seen), SettingsCodec.decode(SettingsCodec.encode(seen)))
+    }
+
+    @Test
+    fun `a version 1 file is read as already seen`() {
+        val v1 = "SHIFT-SETTINGS 1\nsfx off\nmusic on\nanimations on\nreducedMotion off\n"
+        assertEquals(
+            SettingsDecoded.Ok(AppSettings(soundEffects = false, music = true, welcomeSeen = true)),
+            SettingsCodec.decode(v1),
+        )
+        assertBad(v1 + "welcomeSeen on\n") // v1 may not carry the v2 key
+    }
+
+    @Test
     fun `malformed settings are rejected`() {
         val good = SettingsCodec.encode(AppSettings())
         assertBad("")
-        assertBad("SHIFT-SETTINGS 2\nsfx on\nmusic off\nanimations on\nreducedMotion off\n")
+        assertBad("SHIFT-SETTINGS 3\nsfx on\nmusic off\nanimations on\nreducedMotion off\nwelcomeSeen on\n")
         assertBad(good.replace("sfx on", "sfx maybe"))
         assertBad(good.replace("music off\n", ""))
         assertBad(good + "extra on\n")

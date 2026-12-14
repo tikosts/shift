@@ -12,42 +12,52 @@ import java.util.concurrent.TimeUnit
 /**
  * The on-disk settings: a versioned text file, one `key on|off` line each.
  * ```
- * SHIFT-SETTINGS 1
+ * SHIFT-SETTINGS 2
  * sfx on
  * music off
  * animations on
  * reducedMotion off
+ * welcomeSeen on
  * ```
- * Strict: a missing key, an unknown key or a bad value makes the whole file [SettingsDecoded.Bad].
+ * Version 1 files (no `welcomeSeen`) are still read, as already seen. Strict: a missing key, an unknown key or a bad value makes the whole file [SettingsDecoded.Bad].
  */
 object SettingsCodec {
-    private const val HEADER = "SHIFT-SETTINGS 1"
-    private val KEYS = listOf("sfx", "music", "animations", "reducedMotion")
+    private const val HEADER = "SHIFT-SETTINGS"
+    private val KEYS_V1 = listOf("sfx", "music", "animations", "reducedMotion")
+    private val KEYS_V2 = KEYS_V1 + "welcomeSeen"
 
     fun encode(s: AppSettings): String = buildString {
-        appendLine(HEADER)
+        appendLine("$HEADER 2")
         appendLine("sfx ${on(s.soundEffects)}")
         appendLine("music ${on(s.music)}")
         appendLine("animations ${on(s.animations)}")
         appendLine("reducedMotion ${on(s.reducedMotion)}")
+        appendLine("welcomeSeen ${on(s.welcomeSeen)}")
     }
 
     fun decode(text: String): SettingsDecoded {
         val lines = text.lines().filter { it.isNotBlank() }
-        if (lines.firstOrNull() != HEADER) return SettingsDecoded.Bad("unknown header or version")
+        val version = when (lines.firstOrNull()) {
+            "$HEADER 1" -> 1
+            "$HEADER 2" -> 2
+            else -> return SettingsDecoded.Bad("unknown header or version")
+        }
+        val keys = if (version == 1) KEYS_V1 else KEYS_V2
         val values = HashMap<String, Boolean>()
         for (line in lines.drop(1)) {
             val parts = line.split(' ')
-            if (parts.size != 2 || parts[0] !in KEYS || parts[0] in values) return SettingsDecoded.Bad("bad line '$line'")
+            if (parts.size != 2 || parts[0] !in keys || parts[0] in values) return SettingsDecoded.Bad("bad line '$line'")
             values[parts[0]] = when (parts[1]) {
                 "on" -> true
                 "off" -> false
                 else -> return SettingsDecoded.Bad("bad value in '$line'")
             }
         }
-        if (values.keys != KEYS.toSet()) return SettingsDecoded.Bad("missing keys")
+        if (values.keys != keys.toSet()) return SettingsDecoded.Bad("missing keys")
         return SettingsDecoded.Ok(
-            AppSettings(values.getValue("sfx"), values.getValue("music"), values.getValue("animations"), values.getValue("reducedMotion")),
+            AppSettings(values.getValue("sfx"), values.getValue("music"), values.getValue("animations"), values.getValue("reducedMotion"),
+                welcomeSeen = if (version == 1) true else values.getValue("welcomeSeen"),
+            ),
         )
     }
 

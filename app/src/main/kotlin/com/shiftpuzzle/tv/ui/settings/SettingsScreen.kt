@@ -105,6 +105,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialItem: SettingsItem = SettingsItem.SoundEffects,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var resetDone by remember { mutableStateOf(false) }
@@ -118,7 +119,7 @@ fun SettingsScreen(
         }
     }
     val requesters = remember { SettingsItem.entries.associateWith { FocusRequester() } }
-    var lastFocused by remember { mutableStateOf(SettingsItem.SoundEffects) }
+    var lastFocused by remember { mutableStateOf(initialItem) }
     LaunchedEffect(dialogOpen) { if (!dialogOpen) requesters.getValue(lastFocused).requestFocus() }
 
     fun neighbour(item: SettingsItem, direction: Direction): SettingsItem? {

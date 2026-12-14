@@ -30,6 +30,7 @@ import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
+import com.shiftpuzzle.tv.ui.components.InfoDialog
 import com.shiftpuzzle.tv.ui.components.ToastPill
 import com.shiftpuzzle.tv.ui.game.GameScreen
 import com.shiftpuzzle.tv.ui.daily.DailyScreen
@@ -43,21 +44,28 @@ import com.shiftpuzzle.tv.ui.home.HomeScreen
 import com.shiftpuzzle.tv.ui.home.PrimaryAction
 import com.shiftpuzzle.tv.ui.levels.LevelsScreen
 import com.shiftpuzzle.tv.ui.progress.ProgressScreen
+import com.shiftpuzzle.tv.ui.settings.SettingsItem
 import com.shiftpuzzle.tv.ui.settings.SettingsScreen
+import com.shiftpuzzle.tv.ui.welcome.HowToPlayScreen
+import com.shiftpuzzle.tv.ui.welcome.WelcomeScreen
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** Where the player is. The Welcome and How to play screens arrive in a later milestone. */
+/** Where the player is. */
 private sealed interface AppScreen {
     data class Home(val focus: HomeFocus = HomeFocus.Primary) : AppScreen
 
     /** [focusLevel] is the level the path should highlight when it opens. */
     data class Levels(val focusLevel: Int) : AppScreen
     data object Daily : AppScreen
-    data object Settings : AppScreen
+    data class Settings(val item: SettingsItem = SettingsItem.SoundEffects) : AppScreen
+    data object Welcome : AppScreen
+
+    /** [first] is true on the way in from Welcome; false when opened from Settings. */
+    data class HowTo(val first: Boolean) : AppScreen
     data object Progress : AppScreen
 
     /** [attempt] changes on Replay so the puzzle starts from a fresh game. */
@@ -85,7 +93,10 @@ fun ShiftApp(
     val repository = remember(progressStore) { ProgressRepository(progressStore) }
     val progress by repository.progress.collectAsState()
     val currentSettings by settings.settings.collectAsState()
-    var screen: AppScreen by remember(repository) { mutableStateOf(AppScreen.Home()) }
+    var screen: AppScreen by remember(repository) {
+        mutableStateOf(if (settings.settings.value.welcomeSeen) AppScreen.Home() else AppScreen.Welcome)
+    }
+    var missingLevel by remember { mutableStateOf<Int?>(null) }
     var guard by remember { mutableStateOf<StartGuard?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(toast) {
@@ -109,6 +120,10 @@ fun ShiftApp(
 
     /** Opens a puzzle, asking first if that would discard a different unfinished game. */
     fun start(mode: GameMode) {
+        if (mode is GameMode.Campaign && LevelCatalog.level(mode.level) == null) {
+            missingLevel = mode.level
+            return
+        }
         val unfinished = savedGame()
         if (unfinished != null && unfinished.mode != mode) {
             guard = StartGuard(mode, unfinished)
@@ -150,7 +165,7 @@ fun ShiftApp(
                             screen = AppScreen.Levels(progress.nextUnsolved() ?: 1)
                         },
                         onProgress = { screen = AppScreen.Progress },
-                        onSettings = { screen = AppScreen.Settings },
+                        onSettings = { screen = AppScreen.Settings() },
                         onDaily = { screen = AppScreen.Daily },
                         onExit = { activity?.finish() },
                         active = guard == null,
@@ -179,12 +194,13 @@ fun ShiftApp(
                         onBack = { screen = AppScreen.Home(HomeFocus.Daily) },
                     )
                 }
-                AppScreen.Settings -> SettingsScreen(
+                is AppScreen.Settings -> SettingsScreen(
+                    initialItem = current.item,
                     settings = currentSettings,
                     progress = progress,
                     hasUnfinishedGame = remember { savedGame() != null },
                     onChange = settings::update,
-                    onHowToPlay = { toast = SOON_TOAST },
+                    onHowToPlay = { screen = AppScreen.HowTo(first = false) },
                     onReset = {
                         repository.reset()
                         gameStore.clear() // an unfinished game belongs to the progress that was just cleared
@@ -195,6 +211,23 @@ fun ShiftApp(
                     progress = progress,
                     today = today(),
                     onBack = { screen = AppScreen.Home(HomeFocus.Progress) },
+                )
+                AppScreen.Welcome -> WelcomeScreen(
+                    onStart = { screen = AppScreen.HowTo(first = true) },
+                    onExit = { activity?.finish() },
+                )
+                is AppScreen.HowTo -> HowToPlayScreen(
+                    onStart = {
+                        if (current.first) {
+                            settings.update { it.copy(welcomeSeen = true) }
+                            screen = AppScreen.Home()
+                        } else {
+                            screen = AppScreen.Settings(SettingsItem.HowToPlay)
+                        }
+                    },
+                    onBack = {
+                        screen = if (current.first) AppScreen.Welcome else AppScreen.Settings(SettingsItem.HowToPlay)
+                    },
                 )
                 is AppScreen.Playing -> GameScreen(
                     mode = current.mode,
@@ -236,6 +269,17 @@ fun ShiftApp(
                     gameStore.clear()
                     guard = null
                     screen = AppScreen.Playing(pending.mode)
+                },
+            )
+        }
+        missingLevel?.let { level ->
+            InfoDialog(
+                title = "Level $level couldn't be loaded",
+                body = "This level's data isn't available in this version of SHIFT. Your progress is safe.",
+                buttonLabel = "Back to levels",
+                onDismiss = {
+                    missingLevel = null
+                    screen = AppScreen.Levels(level.coerceIn(1, LevelCatalog.LEVEL_COUNT))
                 },
             )
         }

@@ -59,7 +59,7 @@ class SettingsFlowTest {
 
     private fun show(progress: PlayerProgress = PlayerProgress()) {
         FileProgressStore(progressFile).write(progress)
-        val settings = SettingsRepository(FileSettingsStore(settingsFile), AppSettings())
+        val settings = SettingsRepository(FileSettingsStore(settingsFile), AppSettings(welcomeSeen = true))
         compose.setContent {
             ShiftTheme(motionMode = MotionMode.Off) {
                 ShiftApp(
