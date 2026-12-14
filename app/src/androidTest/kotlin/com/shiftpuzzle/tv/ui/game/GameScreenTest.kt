@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.shiftpuzzle.tv.data.FileGameStore
 import com.shiftpuzzle.tv.data.FileProgressStore
 import com.shiftpuzzle.tv.data.ProgressRepository
+import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
@@ -39,7 +40,7 @@ class GameScreenTest {
         val store = FileGameStore(File(compose.activity.cacheDir, "test-${System.nanoTime()}.txt"))
         val progress = ProgressRepository(FileProgressStore(File(compose.activity.cacheDir, "progress-${System.nanoTime()}.txt")))
         compose.setContent {
-            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}, onExit = {}) }
+            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(mode = GameMode.Campaign(1), store = store, progress = progress, onSolved = {}, onExit = {}) }
         }
         compose.waitForIdle()
     }

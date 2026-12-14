@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -45,12 +48,12 @@ import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.data.GameStore
 import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.domain.BoardNavigation
-import com.shiftpuzzle.tv.domain.LevelRecord
-import com.shiftpuzzle.tv.domain.LevelResult
+import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.domain.StarPace
 import com.shiftpuzzle.tv.domain.formatElapsed
 import com.shiftpuzzle.tv.domain.pace
 import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.board.GameBoard
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
 import com.shiftpuzzle.tv.ui.components.InfoDialog
@@ -96,16 +99,25 @@ private val StarLabelWidth = 48.dp
  */
 @Composable
 fun GameScreen(
-    level: Int,
+    mode: GameMode,
     store: GameStore,
     progress: ProgressRepository,
-    onSolved: (LevelResult) -> Unit,
+    onSolved: (SolveResult) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
-    /** A new attempt at the same level (Replay) needs a fresh game, so it gets its own state holder. */
+    /** Changes on Replay so the same puzzle starts again from a fresh state holder. */
     attempt: Int = 0,
 ) {
-    val vm: GameViewModel = viewModel(key = "level-$level-$attempt") { GameViewModel(level, store, progress) }
+    // One state holder per visit: it is cleared when the screen leaves, so coming back (Continue, Replay,
+    // another try at the same level) never meets the state of an earlier visit.
+    val owner = remember(mode, attempt) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val vm: GameViewModel = viewModel(viewModelStoreOwner = owner) { GameViewModel(mode, store, progress) }
+    val name = mode.displayName()
     vm.motion = LocalMotionSpec.current
     val game = vm.game
     val boardState by game.board.state.collectAsStateWithLifecycle()
@@ -160,11 +172,18 @@ fun GameScreen(
     }
 
     val session = boardState.session
-    val tier = tierColor(vm.spec.tier)
+    val accent = vm.tier?.let { tierColor(it) } ?: ShiftColors.Daily
     val pace = vm.starRules.pace(session.moveCount, session.initialDistance)
     val canUndo = boardState.canUndo()
     val progressState by progress.progress.collectAsStateWithLifecycle()
-    val record = progressState.record(level)
+    val bestText = when (mode) {
+        is GameMode.Campaign -> progressState.record(mode.level)?.let {
+            "${starGlyphs(it.bestStars)} ${moveCountText(it.bestMoves)} · ${formatElapsed(it.bestTimeMillis)}"
+        }
+        is GameMode.Daily -> progressState.daily(mode.date)?.let {
+            "${starGlyphs(it.stars)} ${moveCountText(it.moves)} · ${formatElapsed(it.timeMillis)}"
+        }
+    }
 
     Box(
         modifier = modifier
@@ -179,9 +198,9 @@ fun GameScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TopBar(
-                level = level,
-                tierLabel = vm.spec.tier.label,
-                tierColor = tier,
+                title = name,
+                chipLabel = vm.tier?.label ?: "Normal",
+                chipColor = accent,
                 moves = session.moveCount,
                 time = formatElapsed(elapsedMs),
                 timeNote = timeNote,
@@ -196,11 +215,11 @@ fun GameScreen(
                     verticalArrangement = Arrangement.spacedBy(ShiftDimens.GameSideGap),
                 ) {
                     StarPaceCard(pace, motion)
-                    BestCard(record)
+                    BestCard(bestText, official = mode is GameMode.Daily)
                 }
                 GameBoard(
                     state = boardState,
-                    tint = tier,
+                    tint = accent,
                     onNavigate = { direction ->
                         (game.navigate(direction) as? BoardNavigation.ExitRight)?.let { focusAction(it.row) }
                         true // every D-pad press is consumed here; default traversal is never used
@@ -266,7 +285,7 @@ fun GameScreen(
             PauseSheet(
                 title = if (gameState.welcomeBack) "Welcome back" else "Paused",
                 message = if (gameState.welcomeBack) WELCOME_BACK_MESSAGE else null,
-                summary = "Level $level · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
+                summary = "$name · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
                 onResume = game::resume,
                 onRestart = game::requestRestart,
                 onMainMenu = game::requestLeave,
@@ -291,7 +310,7 @@ fun GameScreen(
             exit = fadeOut(overlayFade),
         ) {
             ConfirmDialog(
-                title = "Restart Level $level?",
+                title = "Restart $name?",
                 body = "The board returns to its starting layout. " +
                     "Your ${moveCountText(session.moveCount)} and ${formatElapsed(elapsedMs)} will be cleared.",
                 cancelLabel = "Cancel",
@@ -320,20 +339,20 @@ fun GameScreen(
 
 @Composable
 private fun TopBar(
-    level: Int,
-    tierLabel: String,
-    tierColor: Color,
+    title: String,
+    chipLabel: String,
+    chipColor: Color,
     moves: Int,
     time: String,
     timeNote: String?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("Level $level", style = ShiftType.HeadingSmall)
+        Text(title, style = ShiftType.HeadingSmall)
         Text(
-            tierLabel,
+            chipLabel,
             style = ShiftType.Caption.copy(color = ShiftColors.OnColor),
             modifier = Modifier
-                .background(tierColor, ShiftShapes.Pill)
+                .background(chipColor, ShiftShapes.Pill)
                 .padding(horizontal = 11.dp, vertical = 5.dp),
         )
         Spacer(Modifier.weight(1f))
@@ -446,9 +465,9 @@ private fun PaceBar(used: Float, onPace: Boolean, motion: MotionSpec) {
     }
 }
 
-/** Best record for this level: stars, moves and time (each the best ever, possibly from different attempts). */
+/** Best record for a level (stars, moves, time, each the best ever) or the official result of a Daily. */
 @Composable
-private fun BestCard(record: LevelRecord?) {
+private fun BestCard(bestText: String?, official: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -456,12 +475,11 @@ private fun BestCard(record: LevelRecord?) {
             .padding(horizontal = ShiftDimens.GameCardPaddingHorizontal, vertical = ShiftDimens.GameCardPaddingVertical),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Best ·", style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted))
         Text(
-            record?.let { "${starGlyphs(it.bestStars)} ${moveCountText(it.bestMoves)} · ${formatElapsed(it.bestTimeMillis)}" }
-                ?: "no record yet",
-            style = ShiftType.BodySmall,
+            if (official) "Official ·" else "Best ·",
+            style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted),
         )
+        Text(bestText ?: "no record yet", style = ShiftType.BodySmall)
     }
 }
 

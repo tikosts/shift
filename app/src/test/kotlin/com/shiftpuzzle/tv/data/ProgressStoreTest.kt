@@ -1,5 +1,6 @@
 package com.shiftpuzzle.tv.data
 
+import com.shiftpuzzle.tv.domain.DailyRecord
 import com.shiftpuzzle.tv.domain.LevelRecord
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.Totals
@@ -10,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.LocalDate
 
 class ProgressStoreTest {
 
@@ -20,7 +22,11 @@ class ProgressStoreTest {
 
     private val sample = PlayerProgress(
         levels = mapOf(1 to LevelRecord(3, 14, 65_000), 2 to LevelRecord(2, 20, 90_500), 10 to LevelRecord(1, 55, 300_000)),
-        totals = Totals(moves = 321, timeMillis = 1_234_567, solves = 5),
+        dailies = mapOf(
+            LocalDate.of(2026, 12, 14) to DailyRecord(3, 12, 45_000),
+            LocalDate.of(2026, 12, 15) to DailyRecord(1, 40, 200_000),
+        ),
+        totals = Totals(moves = 321, timeMillis = 1_234_567, solves = 5, dailySolves = 2),
     )
 
     private fun assertBad(text: String) {
@@ -43,9 +49,9 @@ class ProgressStoreTest {
         val good = ProgressCodec.encode(sample)
         assertBad("")
         assertBad("junk")
-        assertBad(good.replace("SHIFT-PROGRESS 1", "SHIFT-PROGRESS 2"))
+        assertBad(good.replace("SHIFT-PROGRESS 2", "SHIFT-PROGRESS 3"))
         assertBad(good.lines().filterNot { it.startsWith("totals") }.joinToString("\n"))
-        assertBad(good + "totals 1 2 3\n")
+        assertBad(good + "totals 1 2 3 4\n")
         assertBad(good + "level 1 3 14 65000\n") // the same level twice
         assertBad(good + "level 51 3 14 65000\n") // no such level
         assertBad(good + "level 3 4 14 65000\n") // 4 stars
@@ -53,7 +59,7 @@ class ProgressStoreTest {
         assertBad(good + "level 3 3 14 -1\n") // negative time
         assertBad(good + "level 3 3 fourteen 1\n")
         assertBad(good + "extra 1\n")
-        assertBad(good.replace("totals 321 1234567 5", "totals 321 1234567"))
+        assertBad(good.replace("totals 321 1234567 5 2", "totals 321 1234567 5"))
     }
 
     @Test
@@ -99,5 +105,41 @@ class ProgressStoreTest {
         repo.flush()
         assertEquals(12, FileProgressStore(file).read().record(1)!!.bestMoves)
         assertEquals(6, FileProgressStore(file).read().totals.solves)
+    }
+
+    @Test
+    fun `malformed daily lines are rejected`() {
+        val good = ProgressCodec.encode(sample)
+        assertBad(good + "daily 2026-12-14 3 12 45000\n") // the same date twice
+        assertBad(good + "daily 2026-13-40 3 12 45000\n")
+        assertBad(good + "daily 2026-12-16 4 12 45000\n")
+        assertBad(good + "daily 2026-12-16 3 0 45000\n")
+        assertBad(good + "daily 2026-12-16 3 12\n")
+    }
+
+    @Test
+    fun `a version 1 file from before Dailies still reads`() {
+        val v1 = "SHIFT-PROGRESS 1\ntotals 20 90000 2\nlevel 1 3 9 40000\nlevel 2 2 11 50000\n"
+        val decoded = ProgressCodec.decode(v1) as ProgressDecoded.Ok
+        assertEquals(Totals(20, 90_000, 2, 0), decoded.progress.totals)
+        assertEquals(LevelRecord(2, 11, 50_000), decoded.progress.record(2))
+        assertTrue(decoded.progress.dailies.isEmpty())
+        assertBad("SHIFT-PROGRESS 1\ntotals 1 2 3\ndaily 2026-12-14 3 12 45000\n") // dailies don't exist in v1
+    }
+
+    @Test
+    fun `the repository records a Daily once and ignores practice replays`() {
+        val repo = ProgressRepository(FileProgressStore(file))
+        val date = LocalDate.of(2026, 12, 14)
+        val first = repo.completeDaily(date, moves = 20, timeMillis = 60_000, initialDistance = 18)
+        assertEquals(false, first.practice)
+        val replay = repo.completeDaily(date, moves = 10, timeMillis = 30_000, initialDistance = 18)
+        assertEquals(true, replay.practice)
+        assertEquals(first.official, replay.official) // still the first result
+        repo.flush()
+        val stored = FileProgressStore(file).read()
+        assertEquals(DailyRecord(first.stars, 20, 60_000), stored.daily(date))
+        assertEquals(1, stored.totals.dailySolves)
+        assertEquals(1, stored.totals.solves)
     }
 }

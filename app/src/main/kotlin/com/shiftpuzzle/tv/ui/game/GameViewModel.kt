@@ -6,37 +6,47 @@ import com.shiftpuzzle.tv.data.GameSaver
 import com.shiftpuzzle.tv.data.GameStore
 import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.StoreRead
+import com.shiftpuzzle.tv.domain.DailyChallenge
 import com.shiftpuzzle.tv.domain.GameRestorer
 import com.shiftpuzzle.tv.domain.GameRules
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.PlayClock
 import com.shiftpuzzle.tv.domain.RestoreResult
+import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.domain.StarRules
+import com.shiftpuzzle.tv.model.Board
 import com.shiftpuzzle.tv.model.GameMode
+import com.shiftpuzzle.tv.model.Tier
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 
 /**
- * Gameplay state holder for a campaign level. On creation it looks for a saved game:
- * - a valid save for this level is restored, paused, on the "Welcome back" sheet;
+ * Gameplay state holder for a campaign level or a Daily. On creation it looks for a saved game:
+ * - a valid save for this puzzle is restored, paused, on the "Welcome back" sheet;
  * - a damaged save is dropped and the player is told once;
  * - a valid save for a different game is left untouched (nothing is written until the player acts).
- * Solving a level records the result in [progress] at once.
+ * Solving records the result in [progress] at once. One instance lives for one visit to the game screen.
  */
-class GameViewModel(level: Int, store: GameStore, progress: ProgressRepository) : ViewModel() {
+class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepository) : ViewModel() {
 
     /** Current animation values, set by the screen from the theme so slide timing matches the UI. */
     @Volatile
     var motion: MotionSpec = MotionSpec.Full
 
-    val spec = checkNotNull(LevelCatalog.level(level)) { "Unknown level $level" }
+    /** The tier of a campaign level; null for a Daily. */
+    val tier: Tier? = (mode as? GameMode.Campaign)?.let { Tier.of(it.level) }
 
     val starRules: StarRules = StarRules.Default
 
     val game: GameController
 
+    private val saver = GameSaver(store)
+
     init {
-        val mode = GameMode.Campaign(level)
-        val fresh = GameRules.start(mode, spec.board)
+        val startBoard: Board = when (mode) {
+            is GameMode.Campaign -> checkNotNull(LevelCatalog.level(mode.level)) { "Unknown level ${mode.level}" }.board
+            is GameMode.Daily -> checkNotNull(DailyChallenge.forDate(mode.date)) { "No Daily for ${mode.date}" }.board
+        }
+        val fresh = GameRules.start(mode, startBoard)
         var session = fresh
         var selected = GameRules.initialSelection(fresh.board)
         var state = GameState()
@@ -71,10 +81,24 @@ class GameViewModel(level: Int, store: GameStore, progress: ProgressRepository) 
             slideMillis = { motion.tileSlideMs },
             selected = selected,
             initialState = state,
-            saver = GameSaver(store),
-            onSolved = { solved, elapsed ->
-                progress.complete(level, solved.moveCount, elapsed, solved.initialDistance)
-            },
+            saver = saver,
+            onSolved = { solved, elapsed -> record(progress, solved.moveCount, elapsed, solved.initialDistance) },
         )
     }
+
+    private fun record(progress: ProgressRepository, moves: Int, elapsed: Long, distance: Int): SolveResult = when (mode) {
+        is GameMode.Campaign -> progress.complete(mode.level, moves, elapsed, distance)
+        is GameMode.Daily -> progress.completeDaily(mode.date, moves, elapsed, distance)
+    }
+
+    /** The screen is gone: finish pending writes and release the saver's thread. */
+    override fun onCleared() {
+        saver.close()
+    }
+}
+
+/** "Level 7" or "Daily #348": how the puzzle is named in titles and dialogs. */
+fun GameMode.displayName(): String = when (this) {
+    is GameMode.Campaign -> "Level $level"
+    is GameMode.Daily -> "Daily #${DailyChallenge.number(date)}"
 }

@@ -63,6 +63,7 @@ object ShiftDimens {
     val HubRingGap = 3.dp
     val HubRingWidth = 2.5.dp
     val DailyHeroBoardTile = 33.dp
+    val DailyScreenBoardTile = 34.dp
     val DailyHeroPaddingHorizontal = 26.dp
     val DailyHeroPaddingVertical = 24.dp
     val PathLine = 3.dp

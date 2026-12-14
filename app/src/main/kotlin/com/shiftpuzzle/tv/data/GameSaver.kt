@@ -13,10 +13,14 @@ interface GameSaveSink {
     /** Make sure everything queued so far is on disk (called when the app is leaving the screen). */
     fun flush()
 
+    /** Finish queued writes and release the background thread; the sink isn't used afterwards. */
+    fun close()
+
     object None : GameSaveSink {
         override fun save(game: SaveGame) = Unit
         override fun clear() = Unit
         override fun flush() = Unit
+        override fun close() = Unit
     }
 }
 
@@ -43,5 +47,10 @@ class GameSaver(
 
     override fun flush() {
         runCatching { executor.submit {}.get(flushTimeoutMillis, TimeUnit.MILLISECONDS) }
+    }
+
+    override fun close() {
+        flush()
+        executor.shutdown()
     }
 }

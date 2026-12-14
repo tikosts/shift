@@ -3,8 +3,11 @@ package com.shiftpuzzle.tv.ui
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.complete
+import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.home.ContinueInfo
 import com.shiftpuzzle.tv.ui.home.PrimaryAction
+import com.shiftpuzzle.tv.domain.DailyRecord
+import com.shiftpuzzle.tv.ui.home.dailyCallToAction
 import com.shiftpuzzle.tv.ui.home.dateLine
 import com.shiftpuzzle.tv.ui.home.primaryAction
 import com.shiftpuzzle.tv.ui.home.primarySubtitle
@@ -41,7 +44,7 @@ class HomeLevelsTextTest {
     @Test
     fun `an unfinished game takes over the primary card`() {
         val progress = solved(1)
-        val action = primaryAction(progress, ContinueInfo(level = 2, moves = 1, elapsedMillis = 7_000))
+        val action = primaryAction(progress, ContinueInfo(GameMode.Campaign(2), moves = 1, elapsedMillis = 7_000))
         assertTrue(action is PrimaryAction.Continue)
         assertEquals("Continue", primaryTitle(action))
         assertEquals("Level 2 · 1 move · 0:07", primarySubtitle(action, progress))
@@ -83,5 +86,20 @@ class HomeLevelsTextTest {
     @Test
     fun `the Daily date line reads naturally`() {
         assertEquals("Tuesday, 15 December · Normal", dateLine(LocalDate.of(2026, 12, 15)))
+    }
+
+    @Test
+    fun `a Daily in progress is named in the primary card`() {
+        val action = primaryAction(PlayerProgress(), ContinueInfo(GameMode.Daily(LocalDate.of(2026, 12, 14)), 4, 61_000))
+        assertEquals("Daily #348 · 4 moves · 1:01", primarySubtitle(action, PlayerProgress()))
+    }
+
+    @Test
+    fun `the hero button follows today's state`() {
+        val done = DailyRecord(3, 12, 45_000)
+        assertEquals("Play today's puzzle", dailyCallToAction(available = true, official = null, inProgress = false))
+        assertEquals("Continue today's puzzle", dailyCallToAction(true, null, true))
+        assertEquals("Solved · ★★★ · replay", dailyCallToAction(true, done, false))
+        assertEquals("Not ready", dailyCallToAction(false, null, false))
     }
 }

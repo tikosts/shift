@@ -3,7 +3,7 @@ package com.shiftpuzzle.tv.ui.game
 import com.shiftpuzzle.tv.data.GameSaveSink
 import com.shiftpuzzle.tv.domain.BoardNavigation
 import com.shiftpuzzle.tv.domain.GameRules
-import com.shiftpuzzle.tv.domain.LevelResult
+import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.domain.PlayClock
 import com.shiftpuzzle.tv.domain.SaveGame
 import com.shiftpuzzle.tv.domain.toSaved
@@ -47,7 +47,7 @@ data class GameState(
     /** The pause sheet reads "Welcome back": the game was restored, or the app was away (the product spec §14.10). */
     val welcomeBack: Boolean = false,
     /** Set the moment the puzzle is solved; the screen shows it after the solved animation. */
-    val result: LevelResult? = null,
+    val result: SolveResult? = null,
 )
 
 /**
@@ -71,7 +71,7 @@ class GameController(
     initialState: GameState = GameState(),
     private val saver: GameSaveSink = GameSaveSink.None,
     /** Called once on the solving slide with the finished game and its play time; records progress. */
-    private val onSolved: (GameSession, Long) -> LevelResult? = { _, _ -> null },
+    private val onSolved: (GameSession, Long) -> SolveResult? = { _, _ -> null },
 ) {
     val board = BoardController(initial = initial, scope = scope, slideMillis = slideMillis, selected = selected)
 

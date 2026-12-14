@@ -157,4 +157,49 @@ class ProgressTest {
         assertEquals(3, result.stars) // 1.5 × 12 = 18
         assertEquals(18, result.threeStarLimit)
     }
+
+    // ---- Daily ----
+
+    private val day = java.time.LocalDate.of(2026, 12, 14)
+
+    @Test
+    fun `the first solve of a Daily is the official result and counts in the totals`() {
+        val (progress, result) = PlayerProgress().completeDaily(day, moves = 14, timeMillis = 50_000, initialDistance = 12)
+        assertEquals(DailyRecord(3, 14, 50_000), progress.daily(day))
+        assertEquals(Totals(14, 50_000, 1, 1), progress.totals)
+        assertFalse(result.practice)
+        assertEquals(348, result.number)
+        assertEquals(15, result.threeStarLimit)
+        assertEquals(21, result.twoStarLimit)
+    }
+
+    @Test
+    fun `a replay of the same Daily is practice and changes nothing`() {
+        val (once, _) = PlayerProgress().completeDaily(day, 18, 50_000, 12) // 2 stars
+        val (again, result) = once.completeDaily(day, 12, 20_000, 12) // better, but practice
+        assertTrue(result.practice)
+        assertEquals(DailyRecord(2, 18, 50_000), result.official)
+        assertEquals(3, result.stars) // the practice run itself is still rated
+        assertEquals(once, again)
+    }
+
+    @Test
+    fun `different dates are separate official results and campaign progress is untouched`() {
+        var p = PlayerProgress().solve(1, 14, 1).first
+        p = p.completeDaily(day, 14, 1, 12).first
+        p = p.completeDaily(day.plusDays(1), 30, 1, 12).first
+        assertEquals(2, p.totals.dailySolves)
+        assertEquals(3, p.totals.solves)
+        assertEquals(1, p.solvedCount)
+        assertEquals(2, p.dailiesSolvedInMonth(day))
+        assertEquals(0, p.dailiesSolvedInMonth(day.plusMonths(1)))
+    }
+
+    @Test
+    fun `a campaign solve keeps the Daily results`() {
+        val withDaily = PlayerProgress().completeDaily(day, 14, 1, 12).first
+        val after = withDaily.solve(1, 14, 1).first
+        assertEquals(withDaily.dailies, after.dailies)
+        assertEquals(1, after.totals.dailySolves)
+    }
 }

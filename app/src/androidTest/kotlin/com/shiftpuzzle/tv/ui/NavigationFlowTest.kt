@@ -47,7 +47,7 @@ class NavigationFlowTest {
         FileProgressStore(progressFile).write(progress)
         compose.setContent {
             ShiftTheme(motionMode = MotionMode.Off) {
-                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile))
+                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile), today = { day })
             }
         }
         compose.waitForIdle()
@@ -60,6 +60,7 @@ class NavigationFlowTest {
 
     private fun press(tag: String, key: Key) = press(tag, listOf(key))
 
+    private val day = java.time.LocalDate.of(2026, 12, 14)
     private val ok = Key.DirectionCenter
     private val three = LevelRecord(3, 9, 40_000)
     private fun solved(vararg levels: Int) =
@@ -119,6 +120,12 @@ class NavigationFlowTest {
         compose.onNodeWithTag(HomeTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Continue").assertIsDisplayed()
         assertTrue(FileGameStore(gameFile).read() is StoreRead.Found) // the game is still saved
+
+        // Coming back with Continue must be a fresh visit: the restored pause sheet, not the old dialog.
+        press(HomeTags.PRIMARY, ok)
+        compose.onNodeWithTag(OverlayTags.PAUSE_SHEET).assertIsDisplayed()
+        compose.onNodeWithTag(OverlayTags.CONFIRM_DIALOG).assertDoesNotExist()
+        compose.onNodeWithTag(OverlayTags.PAUSE_RESUME).assertIsFocused()
     }
 
     @Test

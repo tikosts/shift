@@ -24,12 +24,17 @@ import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.ProgressStore
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
+import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
 import com.shiftpuzzle.tv.ui.components.ToastPill
 import com.shiftpuzzle.tv.ui.game.GameScreen
+import com.shiftpuzzle.tv.ui.daily.DailyScreen
+import com.shiftpuzzle.tv.ui.game.DailyResultsScreen
 import com.shiftpuzzle.tv.ui.game.ResultsScreen
+import com.shiftpuzzle.tv.ui.game.displayName
 import com.shiftpuzzle.tv.ui.game.moveCountText
 import com.shiftpuzzle.tv.ui.home.ContinueInfo
 import com.shiftpuzzle.tv.ui.home.HomeFocus
@@ -43,27 +48,28 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** Where the player is. Settings, Progress and Daily screens arrive in later milestones. */
+/** Where the player is. Settings and Progress screens arrive in a later milestone. */
 private sealed interface AppScreen {
     data class Home(val focus: HomeFocus = HomeFocus.Primary) : AppScreen
 
     /** [focusLevel] is the level the path should highlight when it opens. */
     data class Levels(val focusLevel: Int) : AppScreen
+    data object Daily : AppScreen
 
-    /** [attempt] changes on Replay so the level starts from a fresh game. */
-    data class Playing(val level: Int, val attempt: Int = 0) : AppScreen
-    data class Results(val result: LevelResult, val attempt: Int) : AppScreen
+    /** [attempt] changes on Replay so the puzzle starts from a fresh game. */
+    data class Playing(val mode: GameMode, val attempt: Int = 0) : AppScreen
+    data class Results(val result: SolveResult, val attempt: Int) : AppScreen
 }
 
-/** A pending "Start Level N?" because another game is unfinished (the design spec §7). */
-private data class StartGuard(val level: Int, val unfinished: ContinueInfo)
+/** A pending "Start …?" because another game is unfinished (the design spec §7). */
+private data class StartGuard(val mode: GameMode, val unfinished: ContinueInfo)
 
 private const val SOON_TOAST = "Coming in a later update"
 private const val TOAST_MS = 2_200L
 
 /**
- * App root: Home → Levels → Playing → Results, with Back moving up one step. The save file is read
- * whenever Home or Levels opens so Continue and the new-game guard always reflect what is on disk.
+ * App root: Home → Levels / Daily → Playing → Results, with Back moving up one step. The save file is read
+ * whenever Home, Levels or Daily opens so Continue and the new-game guard always reflect what is on disk.
  */
 @Composable
 fun ShiftApp(
@@ -86,20 +92,19 @@ fun ShiftApp(
     // Make sure the last result is on disk if the TV goes to sleep or the app is sent away.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { repository.flush() }
 
-    /** The unfinished campaign game on disk, if any (read again each time a screen needs it). */
+    /** The unfinished game on disk, if any (read again each time a screen needs it). */
     fun savedGame(): ContinueInfo? {
         val save = (gameStore.read() as? StoreRead.Found)?.save ?: return null
-        val level = (save.session.mode as? GameMode.Campaign)?.level ?: return null
-        return ContinueInfo(level, save.session.moves.size, save.elapsedMillis)
+        return ContinueInfo(save.session.mode, save.session.moves.size, save.elapsedMillis)
     }
 
-    /** Opens a level, asking first if that would discard a different unfinished game. */
-    fun start(level: Int) {
+    /** Opens a puzzle, asking first if that would discard a different unfinished game. */
+    fun start(mode: GameMode) {
         val unfinished = savedGame()
-        if (unfinished != null && unfinished.level != level) {
-            guard = StartGuard(level, unfinished)
+        if (unfinished != null && unfinished.mode != mode) {
+            guard = StartGuard(mode, unfinished)
         } else {
-            screen = AppScreen.Playing(level)
+            screen = AppScreen.Playing(mode)
         }
     }
 
@@ -127,8 +132,8 @@ fun ShiftApp(
                         onFocusChange = { focus = it },
                         onPrimary = { action ->
                             when (action) {
-                                is PrimaryAction.Continue -> screen = AppScreen.Playing(action.info.level)
-                                is PrimaryAction.PlayNext -> start(action.level)
+                                is PrimaryAction.Continue -> screen = AppScreen.Playing(action.info.mode)
+                                is PrimaryAction.PlayNext -> start(GameMode.Campaign(action.level))
                                 PrimaryAction.ReplayLevels -> screen = AppScreen.Levels(1)
                             }
                         },
@@ -137,7 +142,7 @@ fun ShiftApp(
                         },
                         onProgress = { toast = SOON_TOAST },
                         onSettings = { toast = SOON_TOAST },
-                        onDaily = { toast = SOON_TOAST },
+                        onDaily = { screen = AppScreen.Daily },
                         onExit = { activity?.finish() },
                         active = guard == null,
                     )
@@ -148,34 +153,54 @@ fun ShiftApp(
                     onFocusLevel = { },
                     onPlay = { level ->
                         screen = AppScreen.Levels(level) // coming back lands on the level that was played
-                        start(level)
+                        start(GameMode.Campaign(level))
                     },
                     onBack = { screen = AppScreen.Home(HomeFocus.Levels) },
                     active = guard == null,
                 )
+                AppScreen.Daily -> {
+                    val date = today()
+                    val saved = remember { savedGame()?.takeIf { it.mode == GameMode.Daily(date) } }
+                    DailyScreen(
+                        today = date,
+                        progress = progress,
+                        inProgress = saved,
+                        onPlay = { start(GameMode.Daily(date)) },
+                        onReplay = { screen = AppScreen.Playing(GameMode.Daily(date), attempt = 1) },
+                        onBack = { screen = AppScreen.Home(HomeFocus.Daily) },
+                    )
+                }
                 is AppScreen.Playing -> GameScreen(
-                    level = current.level,
+                    mode = current.mode,
                     attempt = current.attempt,
                     store = gameStore,
                     progress = repository,
                     onSolved = { screen = AppScreen.Results(it, current.attempt) },
                     onExit = { screen = AppScreen.Home() },
                 )
-                is AppScreen.Results -> ResultsScreen(
-                    result = current.result,
-                    onNextLevel = {
-                        val next = (current.result.level + 1).coerceAtMost(LevelCatalog.LEVEL_COUNT)
-                        screen = AppScreen.Playing(next)
-                    },
-                    onReplay = { screen = AppScreen.Playing(current.result.level, current.attempt + 1) },
-                    onLevels = { screen = AppScreen.Levels(current.result.level) },
-                )
+                is AppScreen.Results -> when (val result = current.result) {
+                    is LevelResult -> ResultsScreen(
+                        result = result,
+                        onNextLevel = {
+                            val next = (result.level + 1).coerceAtMost(LevelCatalog.LEVEL_COUNT)
+                            screen = AppScreen.Playing(GameMode.Campaign(next))
+                        },
+                        onReplay = { screen = AppScreen.Playing(GameMode.Campaign(result.level), current.attempt + 1) },
+                        onLevels = { screen = AppScreen.Levels(result.level) },
+                    )
+                    is DailyResult -> DailyResultsScreen(
+                        result = result,
+                        onHome = { screen = AppScreen.Home(HomeFocus.Daily) },
+                        onReplay = { screen = AppScreen.Playing(GameMode.Daily(result.date), current.attempt + 1) },
+                        onBack = { screen = AppScreen.Daily },
+                    )
+                }
             }
         }
         guard?.let { pending ->
             ConfirmDialog(
-                title = "Start Level ${pending.level}?",
-                body = "You have an unfinished game on Level ${pending.unfinished.level} " +
+                title = "Start ${pending.mode.displayName()}?",
+                body = "You have an unfinished game on ${pending.unfinished.mode.displayName()} " +
                     "(${moveCountText(pending.unfinished.moves)}). Starting now discards that board. " +
                     "Your stars and solved levels are kept.",
                 cancelLabel = "Cancel",
@@ -184,7 +209,7 @@ fun ShiftApp(
                 onConfirm = {
                     gameStore.clear()
                     guard = null
-                    screen = AppScreen.Playing(pending.level)
+                    screen = AppScreen.Playing(pending.mode)
                 },
             )
         }

@@ -1,11 +1,15 @@
 package com.shiftpuzzle.tv.data
 
 import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.domain.DailyRecord
+import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelRecord
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.Totals
 import com.shiftpuzzle.tv.domain.complete
+import com.shiftpuzzle.tv.domain.completeDaily
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,42 +22,55 @@ import java.util.concurrent.TimeUnit
  * The on-disk text format of the campaign progress:
  *
  * ```
- * SHIFT-PROGRESS 1
- * totals 1234 567890 12      moves, active milliseconds, solves
+ * SHIFT-PROGRESS 2
+ * totals 1234 567890 12 3    moves, active milliseconds, solves, Daily solves
  * level 1 3 14 65000         level, best stars, best moves, best milliseconds
+ * daily 2026-12-14 3 12 45000   UTC date, stars, moves, milliseconds (the official result)
  * ```
- * Strict, like [SaveCodec]: anything unexpected makes the whole file [ProgressDecoded.Bad].
+ * Version 1 files (3-value totals, no daily lines) are still read. Strict, like [SaveCodec]: anything
+ * unexpected makes the whole file [ProgressDecoded.Bad].
  */
 object ProgressCodec {
-    const val VERSION = 1
+    const val VERSION = 2
     private const val HEADER = "SHIFT-PROGRESS"
 
     fun encode(progress: PlayerProgress): String = buildString {
         appendLine("$HEADER $VERSION")
         val t = progress.totals
-        appendLine("totals ${t.moves} ${t.timeMillis} ${t.solves}")
+        appendLine("totals ${t.moves} ${t.timeMillis} ${t.solves} ${t.dailySolves}")
         progress.levels.toSortedMap().forEach { (level, r) ->
             appendLine("level $level ${r.bestStars} ${r.bestMoves} ${r.bestTimeMillis}")
+        }
+        progress.dailies.toSortedMap().forEach { (date, r) ->
+            appendLine("daily $date ${r.stars} ${r.moves} ${r.timeMillis}")
         }
     }
 
     fun decode(text: String): ProgressDecoded {
         val lines = text.lines().filter { it.isNotBlank() }
-        if (lines.firstOrNull() != "$HEADER $VERSION") return bad("unknown header or version")
+        val version = when (lines.firstOrNull()) {
+            "$HEADER 1" -> 1
+            "$HEADER 2" -> 2
+            else -> return bad("unknown header or version")
+        }
         var totals: Totals? = null
         val levels = LinkedHashMap<Int, LevelRecord>()
+        val dailies = LinkedHashMap<LocalDate, DailyRecord>()
         for (line in lines.drop(1)) {
             val parts = line.split(' ')
             when (parts[0]) {
                 "totals" -> {
-                    if (totals != null || parts.size != 4) return bad("bad totals line")
+                    if (totals != null || parts.size != if (version == 1) 4 else 5) return bad("bad totals line")
                     val moves = parts[1].toLongOrNull()
                     val time = parts[2].toLongOrNull()
                     val solves = parts[3].toIntOrNull()
-                    if (moves == null || time == null || solves == null || moves < 0 || time < 0 || solves < 0) {
+                    val dailySolves = if (version == 1) 0 else parts[4].toIntOrNull()
+                    if (moves == null || time == null || solves == null || dailySolves == null ||
+                        moves < 0 || time < 0 || solves < 0 || dailySolves < 0
+                    ) {
                         return bad("bad totals values")
                     }
-                    totals = Totals(moves, time, solves)
+                    totals = Totals(moves, time, solves, dailySolves)
                 }
                 "level" -> {
                     if (parts.size != 5) return bad("bad level line")
@@ -66,10 +83,20 @@ object ProgressCodec {
                     if (stars !in 1..3 || moves <= 0 || time < 0) return bad("bad record for level $level")
                     levels[level] = LevelRecord(stars, moves, time)
                 }
+                "daily" -> {
+                    if (version == 1 || parts.size != 5) return bad("bad daily line")
+                    val date = runCatching { LocalDate.parse(parts[1]) }.getOrNull()
+                    val stars = parts[2].toIntOrNull()
+                    val moves = parts[3].toIntOrNull()
+                    val time = parts[4].toLongOrNull()
+                    if (date == null || stars == null || moves == null || time == null) return bad("bad daily values")
+                    if (date in dailies || stars !in 1..3 || moves <= 0 || time < 0) return bad("bad daily record $date")
+                    dailies[date] = DailyRecord(stars, moves, time)
+                }
                 else -> return bad("unexpected line '${parts[0]}'")
             }
         }
-        return ProgressDecoded.Ok(PlayerProgress(levels, totals ?: return bad("missing totals")))
+        return ProgressDecoded.Ok(PlayerProgress(levels, totals ?: return bad("missing totals"), dailies))
     }
 
     private fun bad(reason: String) = ProgressDecoded.Bad(reason)
@@ -130,6 +157,17 @@ class ProgressRepository(
         val (next, result) = _progress.value.complete(level, moves, timeMillis, initialDistance)
         _progress.value = next
         executor.execute { runCatching { store.write(next) } }
+        return result
+    }
+
+    /** Records a solved Daily and returns what to show. A repeat of an already-solved date is practice only. */
+    @Synchronized
+    fun completeDaily(date: LocalDate, moves: Int, timeMillis: Long, initialDistance: Int): DailyResult {
+        val (next, result) = _progress.value.completeDaily(date, moves, timeMillis, initialDistance)
+        if (next !== _progress.value) {
+            _progress.value = next
+            executor.execute { runCatching { store.write(next) } }
+        }
         return result
     }
 

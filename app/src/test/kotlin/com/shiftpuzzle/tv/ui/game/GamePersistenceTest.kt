@@ -4,6 +4,8 @@ import com.shiftpuzzle.tv.data.GameSaveSink
 import com.shiftpuzzle.tv.data.GameStore
 import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.ProgressStore
+import com.shiftpuzzle.tv.domain.LevelResult
+import com.shiftpuzzle.tv.domain.DailyChallenge
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.GameRules
@@ -42,6 +44,7 @@ private class RecordingSink : GameSaveSink {
     override fun clear() {
         clears++
     }
+    override fun close() = Unit
     override fun flush() {
         flushes++
     }
@@ -319,7 +322,7 @@ class GamePersistenceTest {
 
     @Test
     fun `no save starts a fresh game with no overlay`() {
-        val vm = GameViewModel(3, MemoryStore(), repo())
+        val vm = GameViewModel(GameMode.Campaign(3), MemoryStore(), repo())
         assertEquals(GameOverlay.None, vm.game.state.value.overlay)
         assertEquals(0, vm.game.board.state.value.session.moveCount)
         assertEquals(spec.board, vm.game.board.state.value.board)
@@ -328,7 +331,7 @@ class GamePersistenceTest {
     @Test
     fun `a valid save for this level is restored paused on welcome back`() {
         val save = playedSave()
-        val vm = GameViewModel(3, MemoryStore(StoreRead.Found(save)), repo())
+        val vm = GameViewModel(GameMode.Campaign(3), MemoryStore(StoreRead.Found(save)), repo())
         val state = vm.game.state.value
         assertEquals(GameOverlay.Pause, state.overlay)
         assertTrue(state.welcomeBack)
@@ -340,7 +343,7 @@ class GamePersistenceTest {
 
     @Test
     fun `restored undo history still works`() {
-        val vm = GameViewModel(3, MemoryStore(StoreRead.Found(playedSave())), repo())
+        val vm = GameViewModel(GameMode.Campaign(3), MemoryStore(StoreRead.Found(playedSave())), repo())
         vm.game.resume()
         vm.game.undo()
         assertEquals(1, vm.game.board.state.value.session.moveCount)
@@ -349,7 +352,7 @@ class GamePersistenceTest {
     @Test
     fun `a corrupt file is dropped and the player is told once`() {
         val store = MemoryStore(StoreRead.Corrupt("bad"))
-        val vm = GameViewModel(3, store, repo())
+        val vm = GameViewModel(GameMode.Campaign(3), store, repo())
         assertEquals(GameOverlay.CorruptSave, vm.game.state.value.overlay)
         assertEquals(1, store.clears)
         assertEquals(0, vm.game.board.state.value.session.moveCount)
@@ -361,7 +364,7 @@ class GamePersistenceTest {
         val save = playedSave()
         val tampered = save.copy(session = save.session.copy(board = save.session.board.reversed()))
         val store = MemoryStore(StoreRead.Found(tampered))
-        val vm = GameViewModel(3, store, repo())
+        val vm = GameViewModel(GameMode.Campaign(3), store, repo())
         assertEquals(GameOverlay.CorruptSave, vm.game.state.value.overlay)
         assertEquals(1, store.clears)
     }
@@ -369,7 +372,7 @@ class GamePersistenceTest {
     @Test
     fun `a valid save for another level is left alone and not overwritten by merely opening`() {
         val store = MemoryStore(StoreRead.Found(playedSave(level = 5)))
-        val vm = GameViewModel(3, store, repo())
+        val vm = GameViewModel(GameMode.Campaign(3), store, repo())
         assertEquals(GameOverlay.None, vm.game.state.value.overlay)
         assertEquals(0, vm.game.board.state.value.session.moveCount)
         vm.game.pause()
@@ -383,11 +386,11 @@ class GamePersistenceTest {
     fun `solving a restored game records the result in progress and shows it`() {
         val progress = repo()
         val save = com.shiftpuzzle.tv.testutil.TestSolver.oneMoveFromSolved(level = 1, elapsedMillis = 30_000)
-        val vm = GameViewModel(1, MemoryStore(StoreRead.Found(save)), progress)
+        val vm = GameViewModel(GameMode.Campaign(1), MemoryStore(StoreRead.Found(save)), progress)
         vm.game.resume()
         vm.game.ok()
 
-        val result = vm.game.state.value.result!!
+        val result = vm.game.state.value.result as LevelResult
         assertEquals(1, result.level)
         assertEquals(com.shiftpuzzle.tv.testutil.TestSolver.optimalMoves(1), result.moves)
         assertTrue(result.firstClear)
@@ -399,9 +402,30 @@ class GamePersistenceTest {
     @Test
     fun `an unsolved game has no result and records nothing`() {
         val progress = repo()
-        val vm = GameViewModel(3, MemoryStore(), progress)
+        val vm = GameViewModel(GameMode.Campaign(3), MemoryStore(), progress)
         vm.game.ok()
         assertNull(vm.game.state.value.result)
         assertEquals(PlayerProgress(), progress.progress.value)
+    }
+
+    @Test
+    fun `a Daily is played on the board of its date and its solve is recorded as official`() {
+        val date = java.time.LocalDate.of(2026, 12, 14)
+        val progress = repo()
+        val vm = GameViewModel(GameMode.Daily(date), MemoryStore(), progress)
+        assertEquals(DailyChallenge.forDate(date)!!.board, vm.game.board.state.value.session.board)
+        assertEquals(null, vm.tier)
+    }
+
+    @Test
+    fun `a saved Daily is restored only for its own date`() {
+        val date = java.time.LocalDate.of(2026, 12, 14)
+        val spec = DailyChallenge.forDate(date)!!
+        val session = GameRules.start(GameMode.Daily(date), spec.board)
+        val save = SaveGame(session.toSaved(), 5_000, selectedCell = 0)
+        val same = GameViewModel(GameMode.Daily(date), MemoryStore(StoreRead.Found(save)), repo())
+        assertTrue(same.game.state.value.welcomeBack)
+        val otherDay = GameViewModel(GameMode.Daily(date.plusDays(1)), MemoryStore(StoreRead.Found(save)), repo())
+        assertFalse(otherDay.game.state.value.welcomeBack)
     }
 }

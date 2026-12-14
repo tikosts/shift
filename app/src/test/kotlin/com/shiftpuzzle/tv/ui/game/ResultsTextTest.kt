@@ -4,6 +4,7 @@ import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.complete
+import com.shiftpuzzle.tv.domain.completeDaily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,5 +61,23 @@ class ResultsTextTest {
         assertEquals("Level 7 solved", resultTitle(first(14, level = 7)))
         assertEquals("Final level solved", resultTitle(first(14, level = LevelCatalog.LEVEL_COUNT)))
         assertTrue(first(14, level = LevelCatalog.LEVEL_COUNT).isFinalLevel)
+    }
+
+    @Test
+    fun `an official Daily result is badged as such and a practice run keeps the official result in view`() {
+        val official = PlayerProgress().completeDaily(java.time.LocalDate.of(2026, 12, 14), 18, 65_000, d)
+        assertEquals(listOf("Official result", "Saved for today"), dailyBadges(official.second))
+        assertEquals("Daily #348 solved", dailyTitle(official.second))
+        val practice = official.first.completeDaily(java.time.LocalDate.of(2026, 12, 14), 14, 40_000, d).second
+        assertEquals(
+            listOf("Practice · official result stays ★★ 18 moves, 1:05"),
+            dailyBadges(practice),
+        )
+    }
+
+    @Test
+    fun `advice is shared between levels and Dailies`() {
+        assertEquals("Excellent efficiency.", adviceFor(3, 15, 21))
+        assertEquals("Three stars needs 15 moves or fewer. Replay to try again.", adviceFor(2, 15, 21))
     }
 }

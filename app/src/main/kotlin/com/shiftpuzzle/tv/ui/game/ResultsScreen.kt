@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.formatElapsed
 import com.shiftpuzzle.tv.model.Board
@@ -49,6 +51,7 @@ object ResultsTags {
     const val NEXT = "results-next"
     const val REPLAY = "results-replay"
     const val LEVELS = "results-levels"
+    const val HOME = "results-home"
     const val BADGES = "results-badges"
     const val ADVICE = "results-advice"
 }
@@ -74,21 +77,50 @@ fun resultBadges(result: LevelResult): List<String> = buildList {
 }
 
 /** The advice line under the cards: how to reach the next rating. */
-fun resultAdvice(result: LevelResult): String = when (result.stars) {
+fun resultAdvice(result: LevelResult): String = adviceFor(result.stars, result.threeStarLimit, result.twoStarLimit)
+
+fun adviceFor(stars: Int, threeStarLimit: Int, twoStarLimit: Int): String = when (stars) {
     3 -> "Excellent efficiency."
-    1 -> "Three stars needs ${moveCountText(result.threeStarLimit)} or fewer; " +
-        "two stars needs ${result.twoStarLimit}. Replay to try again."
-    else -> "Three stars needs ${moveCountText(result.threeStarLimit)} or fewer. Replay to try again."
+    1 -> "Three stars needs ${moveCountText(threeStarLimit)} or fewer; " +
+        "two stars needs $twoStarLimit. Replay to try again."
+    else -> "Three stars needs ${moveCountText(threeStarLimit)} or fewer. Replay to try again."
 }
 
 fun resultTitle(result: LevelResult): String =
     if (result.isFinalLevel) "Final level solved" else "Level ${result.level} solved"
 
+/** Badges for a Daily result: the official one, or a practice replay that leaves the official result alone. */
+fun dailyBadges(result: DailyResult): List<String> =
+    if (result.practice) {
+        listOf(
+            "Practice · official result stays ${starGlyphs(result.official.stars)} " +
+                "${moveCountText(result.official.moves)}, ${formatElapsed(result.official.timeMillis)}",
+        )
+    } else {
+        listOf("Official result", "Saved for today")
+    }
+
+fun dailyTitle(result: DailyResult): String = "Daily #${result.number} solved"
+
+/** Everything the shared results layout shows. */
+data class ResultsView(
+    val screen: Color,
+    val badges: List<String>,
+    val title: String,
+    val stars: Int,
+    val moves: String,
+    val movesNote: String,
+    val time: String,
+    val timeNote: String,
+    val limit: String,
+    val limitNote: String,
+    val advice: String,
+)
+
 /**
- * The Results screen: full tier colour, record badges, stars, three cards, advice and actions, with the
- * solved board on the right. Back goes to the Levels path.
+ * The Results screen for a campaign level: full tier colour, record badges, stars, three cards, advice and
+ * actions, with the solved board on the right. Back goes to the Levels path.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ResultsScreen(
     result: LevelResult,
@@ -98,14 +130,135 @@ fun ResultsScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onLevels)
-    val screen = tierColor(result.tier)
-    val style = remember(screen) { PillStyle.onColor(screen) }
+    val previous = result.previous
+    val view = ResultsView(
+        screen = tierColor(result.tier),
+        badges = resultBadges(result),
+        title = resultTitle(result),
+        stars = result.stars,
+        moves = result.moves.toString(),
+        movesNote = if (result.newBestMoves && previous != null) "was ${previous.bestMoves}" else "best ${result.current.bestMoves}",
+        time = formatElapsed(result.timeMillis),
+        timeNote = if (result.newBestTime && previous != null) "was ${formatElapsed(previous.bestTimeMillis)}" else "not scored",
+        limit = "≤ ${result.threeStarLimit}",
+        limitNote = "minimum ${result.initialDistance}",
+        advice = resultAdvice(result),
+    )
     val next = remember { FocusRequester() }
     val replay = remember { FocusRequester() }
     val levels = remember { FocusRequester() }
     val hasNext = !result.isFinalLevel
     LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
+    ResultsFrame(view, modifier) { style ->
+        if (hasNext) {
+            PillButton(
+                label = "Next level",
+                icon = ShiftIcon.Play,
+                onClick = onNextLevel,
+                style = style,
+                focusRequester = next,
+                onDirection = { direction ->
+                    if (direction == Direction.Right) replay.requestFocus()
+                    true
+                },
+                modifier = Modifier.testTag(ResultsTags.NEXT),
+            )
+        }
+        PillButton(
+            label = "Replay",
+            icon = ShiftIcon.Restart,
+            onClick = onReplay,
+            style = style,
+            focusRequester = replay,
+            onDirection = { direction ->
+                when (direction) {
+                    Direction.Left -> if (hasNext) next.requestFocus()
+                    Direction.Right -> levels.requestFocus()
+                    else -> Unit
+                }
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.REPLAY),
+        )
+        PillButton(
+            label = "Levels",
+            icon = ShiftIcon.Home,
+            onClick = onLevels,
+            style = style,
+            focusRequester = levels,
+            onDirection = { direction ->
+                if (direction == Direction.Left) replay.requestFocus()
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.LEVELS),
+        )
+    }
+}
 
+/** The Results screen for a Daily: tangerine, Home and Replay (practice). Back goes to the Daily screen. */
+@Composable
+fun DailyResultsScreen(
+    result: DailyResult,
+    onHome: () -> Unit,
+    onReplay: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    val view = ResultsView(
+        screen = ShiftColors.Daily,
+        badges = dailyBadges(result),
+        title = dailyTitle(result),
+        stars = result.stars,
+        moves = result.moves.toString(),
+        movesNote = if (result.practice) "official ${result.official.moves}" else "official result",
+        time = formatElapsed(result.timeMillis),
+        timeNote = "not scored",
+        limit = "≤ ${result.threeStarLimit}",
+        limitNote = "minimum ${result.initialDistance}",
+        advice = adviceFor(result.stars, result.threeStarLimit, result.twoStarLimit),
+    )
+    val home = remember { FocusRequester() }
+    val replay = remember { FocusRequester() }
+    LaunchedEffect(Unit) { home.requestFocus() }
+    ResultsFrame(view, modifier) { style ->
+        PillButton(
+            label = "Home",
+            icon = ShiftIcon.Home,
+            onClick = onHome,
+            style = style,
+            focusRequester = home,
+            onDirection = { direction ->
+                if (direction == Direction.Right) replay.requestFocus()
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.HOME),
+        )
+        PillButton(
+            label = "Replay",
+            icon = ShiftIcon.Restart,
+            hint = "Practice",
+            onClick = onReplay,
+            style = style,
+            focusRequester = replay,
+            onDirection = { direction ->
+                if (direction == Direction.Left) home.requestFocus()
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.REPLAY),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResultsFrame(
+    view: ResultsView,
+    modifier: Modifier = Modifier,
+    buttons: @Composable RowScope.(PillStyle) -> Unit,
+) {
+    val screen = view.screen
+    val style = remember(screen) { PillStyle.onColor(screen) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -129,7 +282,7 @@ fun ResultsScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    resultBadges(result).forEach { badge ->
+                    view.badges.forEach { badge ->
                         Text(
                             badge,
                             style = ShiftType.Caption.copy(color = ShiftColors.OnBackground),
@@ -140,85 +293,23 @@ fun ResultsScreen(
                     }
                 }
                 Text(
-                    resultTitle(result),
+                    view.title,
                     style = ShiftType.HeadingLarge.copy(color = ShiftColors.OnColor),
                     modifier = Modifier.testTag(ResultsTags.TITLE).semantics { heading() },
                 )
-                StarRow(filled = result.stars, animate = true, modifier = Modifier.padding(vertical = 2.dp))
+                StarRow(filled = view.stars, animate = true, modifier = Modifier.padding(vertical = 2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    val previous = result.previous
-                    ResultCard(
-                        label = "Moves",
-                        value = result.moves.toString(),
-                        note = if (result.newBestMoves && previous != null) {
-                            "was ${previous.bestMoves}"
-                        } else {
-                            "best ${result.current.bestMoves}"
-                        },
-                    )
-                    ResultCard(
-                        label = "Time",
-                        value = formatElapsed(result.timeMillis),
-                        note = if (result.newBestTime && previous != null) {
-                            "was ${formatElapsed(previous.bestTimeMillis)}"
-                        } else {
-                            "not scored"
-                        },
-                    )
-                    ResultCard(
-                        label = "3 stars at",
-                        value = "≤ ${result.threeStarLimit}",
-                        note = "minimum ${result.initialDistance}",
-                    )
+                    ResultCard("Moves", view.moves, view.movesNote)
+                    ResultCard("Time", view.time, view.timeNote)
+                    ResultCard("3 stars at", view.limit, view.limitNote)
                 }
                 Text(
-                    resultAdvice(result),
+                    view.advice,
                     style = ShiftType.BodySmall.copy(color = ShiftColors.OnColor),
                     modifier = Modifier.testTag(ResultsTags.ADVICE),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    if (hasNext) {
-                        PillButton(
-                            label = "Next level",
-                            icon = ShiftIcon.Play,
-                            onClick = onNextLevel,
-                            style = style,
-                            focusRequester = next,
-                            onDirection = { direction ->
-                                if (direction == Direction.Right) replay.requestFocus()
-                                true
-                            },
-                            modifier = Modifier.testTag(ResultsTags.NEXT),
-                        )
-                    }
-                    PillButton(
-                        label = "Replay",
-                        icon = ShiftIcon.Restart,
-                        onClick = onReplay,
-                        style = style,
-                        focusRequester = replay,
-                        onDirection = { direction ->
-                            when (direction) {
-                                Direction.Left -> if (hasNext) next.requestFocus()
-                                Direction.Right -> levels.requestFocus()
-                                else -> Unit
-                            }
-                            true
-                        },
-                        modifier = Modifier.testTag(ResultsTags.REPLAY),
-                    )
-                    PillButton(
-                        label = "Levels",
-                        icon = ShiftIcon.Home,
-                        onClick = onLevels,
-                        style = style,
-                        focusRequester = levels,
-                        onDirection = { direction ->
-                            if (direction == Direction.Left) replay.requestFocus()
-                            true
-                        },
-                        modifier = Modifier.testTag(ResultsTags.LEVELS),
-                    )
+                    buttons(style)
                 }
             }
             Box(Modifier.graphicsLayer { rotationZ = 3f }) {

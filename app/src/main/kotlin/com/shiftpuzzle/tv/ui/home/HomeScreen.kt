@@ -2,6 +2,8 @@ package com.shiftpuzzle.tv.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,17 +31,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.domain.DailyChallenge
+import com.shiftpuzzle.tv.domain.DailyRecord
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.formatElapsed
 import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.model.Tier
 import com.shiftpuzzle.tv.ui.board.ShiftBoard
 import com.shiftpuzzle.tv.ui.components.FocusCard
 import com.shiftpuzzle.tv.ui.components.HintRow
 import com.shiftpuzzle.tv.ui.components.ShiftLogo
 import com.shiftpuzzle.tv.ui.components.ToastPill
+import com.shiftpuzzle.tv.ui.game.displayName
 import com.shiftpuzzle.tv.ui.game.moveCountText
+import com.shiftpuzzle.tv.ui.game.starGlyphs
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
@@ -59,8 +65,8 @@ object HomeTags {
     const val TOAST = "home-toast"
 }
 
-/** The unfinished campaign game that the primary card offers to continue. */
-data class ContinueInfo(val level: Int, val moves: Int, val elapsedMillis: Long)
+/** The unfinished game (campaign level or Daily) that the primary card offers to continue. */
+data class ContinueInfo(val mode: GameMode, val moves: Int, val elapsedMillis: Long)
 
 /** Which hub item has focus; restored when the player comes back to Home. */
 enum class HomeFocus { Primary, Levels, Progress, Settings, Daily }
@@ -86,7 +92,7 @@ fun primaryTitle(action: PrimaryAction): String = when (action) {
 
 fun primarySubtitle(action: PrimaryAction, progress: PlayerProgress): String = when (action) {
     is PrimaryAction.Continue ->
-        "Level ${action.info.level} · ${moveCountText(action.info.moves)} · ${formatElapsed(action.info.elapsedMillis)}"
+        "${action.info.mode.displayName()} · ${moveCountText(action.info.moves)} · ${formatElapsed(action.info.elapsedMillis)}"
     is PrimaryAction.PlayNext ->
         "Level ${action.level} · ${Tier.of(action.level).label}"
     PrimaryAction.ReplayLevels -> "All ${LevelCatalog.LEVEL_COUNT} solved · ${progress.totalStars} stars"
@@ -174,6 +180,8 @@ fun HomeScreen(
             ) {
                 DailyHero(
                     today = today,
+                    progress = progress,
+                    inProgress = saved?.mode == GameMode.Daily(today),
                     requester = requesters.getValue(HomeFocus.Daily),
                     onFocusChange = { if (it) { focusedNow = HomeFocus.Daily; onFocusChange(HomeFocus.Daily) } },
                     onClick = onDaily,
@@ -306,6 +314,8 @@ private fun HubCard(
 @Composable
 private fun DailyHero(
     today: LocalDate,
+    progress: PlayerProgress,
+    inProgress: Boolean,
     requester: FocusRequester,
     onFocusChange: (Boolean) -> Unit,
     onClick: () -> Unit,
@@ -346,8 +356,9 @@ private fun DailyHero(
                     dateLine(today),
                     style = ShiftType.Body.copy(color = ShiftColors.OnColor),
                 )
+                if (spec != null) WeekRow(today, progress)
                 Text(
-                    "Coming soon",
+                    dailyCallToAction(spec != null, progress.daily(today), inProgress),
                     style = ShiftType.ButtonSmall.copy(color = ShiftColors.Focus),
                     modifier = Modifier
                         .background(ShiftColors.OnColor, ShiftShapes.Pill)
@@ -363,6 +374,39 @@ private fun DailyHero(
                     numberStyle = ShiftType.tileNumber(ShiftDimens.DailyHeroBoardTile),
                     showMovable = false,
                 )
+            }
+        }
+    }
+}
+
+/** The hero's button text. */
+fun dailyCallToAction(available: Boolean, official: DailyRecord?, inProgress: Boolean): String = when {
+    !available -> "Not ready"
+    official != null -> "Solved · ${starGlyphs(official.stars)} · replay"
+    inProgress -> "Continue today's puzzle"
+    else -> "Play today's puzzle"
+}
+
+/** Seven circles for the current week (Sunday first): solved days are filled, today has a ring. */
+@Composable
+private fun WeekRow(today: LocalDate, progress: PlayerProgress) {
+    val sunday = today.minusDays((today.dayOfWeek.value % 7).toLong())
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        (0..6).forEach { offset ->
+            val day = sunday.plusDays(offset.toLong())
+            val solved = progress.daily(day) != null
+            val isToday = day == today
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .background(if (solved) ShiftColors.OnColor else Color.Transparent, CircleShape)
+                        .border(if (isToday || !solved) 2.dp else 0.dp, ShiftColors.OnColor.copy(alpha = if (isToday) 1f else 0.28f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (solved) Text("✓", style = ShiftType.Caption.copy(color = ShiftColors.Daily))
+                }
+                Text("SMTWTFS"[offset].toString(), style = ShiftType.CaptionSmall.copy(color = ShiftColors.OnColor))
             }
         }
     }
