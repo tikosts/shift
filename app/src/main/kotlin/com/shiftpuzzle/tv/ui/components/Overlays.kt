@@ -36,6 +36,8 @@ object OverlayTags {
     const val CONFIRM_DIALOG = "confirm-dialog"
     const val CONFIRM_CANCEL = "confirm-cancel"
     const val CONFIRM_OK = "confirm-ok"
+    const val INFO_DIALOG = "info-dialog"
+    const val INFO_OK = "info-ok"
     const val TOAST = "toast"
 }
 
@@ -62,6 +64,8 @@ fun PauseSheet(
     onResume: () -> Unit,
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Paused",
+    message: String? = null,
 ) {
     val resume = remember { FocusRequester() }
     val restart = remember { FocusRequester() }
@@ -70,13 +74,14 @@ fun PauseSheet(
         Column(
             modifier = Modifier
                 .testTag(OverlayTags.PAUSE_SHEET)
-                .semantics { paneTitle = "Paused" }
+                .semantics { paneTitle = title }
                 .width(ShiftDimens.PauseSheetWidth)
                 .background(ShiftColors.Raised, ShiftShapes.Dialog)
                 .padding(ShiftDimens.PauseSheetPadding),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Text("Paused", style = ShiftType.DialogTitle)
+            Text(title, style = ShiftType.DialogTitle)
+            if (message != null) Text(message, style = ShiftType.BodySmall.copy(color = ShiftColors.SheetBody))
             Text(summary, style = ShiftType.BodySmall.copy(color = ShiftColors.SheetBody))
             Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 PillButton(
@@ -157,6 +162,50 @@ fun ConfirmDialog(
                     focusRequester = confirm,
                     onDirection = consuming(Direction.Left to cancel),
                     modifier = Modifier.width(140.dp).testTag(OverlayTags.CONFIRM_OK),
+                    centered = true,
+                )
+            }
+        }
+    }
+}
+
+/** A light dialog with one button, for notices the player only has to acknowledge. Back dismisses it too. */
+@Composable
+fun InfoDialog(
+    title: String,
+    body: String,
+    buttonLabel: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val button = remember { FocusRequester() }
+    LaunchedEffect(Unit) { button.requestFocus() }
+    Scrim(modifier) {
+        Column(
+            modifier = Modifier
+                .testTag(OverlayTags.INFO_DIALOG)
+                .semantics { paneTitle = title }
+                .width(ShiftDimens.ConfirmDialogWidth)
+                .background(ShiftColors.DialogSurface, ShiftShapes.Dialog)
+                .padding(
+                    horizontal = ShiftDimens.ConfirmDialogPaddingHorizontal,
+                    vertical = ShiftDimens.ConfirmDialogPaddingVertical,
+                ),
+        ) {
+            Text(title, style = ShiftType.DialogTitle.copy(color = ShiftColors.OnColor))
+            Text(
+                body,
+                style = ShiftType.BodySmall.copy(color = ShiftColors.DialogBody),
+                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PillButton(
+                    label = buttonLabel,
+                    onClick = onDismiss,
+                    style = PillStyle.Dialog,
+                    focusRequester = button,
+                    onDirection = consuming(),
+                    modifier = Modifier.width(140.dp).testTag(OverlayTags.INFO_OK),
                     centered = true,
                 )
             }

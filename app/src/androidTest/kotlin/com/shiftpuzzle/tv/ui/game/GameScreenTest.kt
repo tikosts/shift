@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.shiftpuzzle.tv.data.FileGameStore
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
@@ -20,6 +21,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** Remote-only flows on the real gameplay screen (animations off so timing is deterministic). */
 @OptIn(ExperimentalTestApi::class)
@@ -31,7 +33,9 @@ class GameScreenTest {
 
     @Before
     fun setUp() {
-        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1) } }
+        // A private, empty store per test: the screen must not read or write the app's real saved game.
+        val store = FileGameStore(File(compose.activity.cacheDir, "test-${System.nanoTime()}.txt"))
+        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store) } }
         compose.waitForIdle()
     }
 

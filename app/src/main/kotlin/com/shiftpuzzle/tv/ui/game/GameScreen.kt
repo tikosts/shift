@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
+import com.shiftpuzzle.tv.data.FileGameStore
+import com.shiftpuzzle.tv.data.GameStore
 import com.shiftpuzzle.tv.domain.BoardNavigation
 import com.shiftpuzzle.tv.domain.StarPace
 import com.shiftpuzzle.tv.domain.formatElapsed
@@ -49,6 +52,7 @@ import com.shiftpuzzle.tv.domain.pace
 import com.shiftpuzzle.tv.model.Direction
 import com.shiftpuzzle.tv.ui.board.GameBoard
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
+import com.shiftpuzzle.tv.ui.components.InfoDialog
 import com.shiftpuzzle.tv.ui.components.PauseSheet
 import com.shiftpuzzle.tv.ui.components.PillButton
 import com.shiftpuzzle.tv.ui.components.ShiftIcon
@@ -61,6 +65,7 @@ import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
 import com.shiftpuzzle.tv.ui.theme.tierColor
 import kotlinx.coroutines.delay
+import java.io.File
 
 object GameTags {
     const val SCREEN = "game-screen"
@@ -75,6 +80,16 @@ object GameTags {
 
 private const val TIMER_TICK_MS = 200L
 
+private const val WELCOME_BACK_MESSAGE =
+    "Your game was paused while SHIFT was away. Nothing was lost; the timer did not run."
+
+/** The unfinished-game file in the app's private storage. */
+@Composable
+private fun rememberGameStore(): GameStore {
+    val context = LocalContext.current.applicationContext
+    return remember { FileGameStore(File(context.filesDir, "current_game.txt")) }
+}
+
 /** Room for "★★★" on one line in the star pace card. */
 private val StarLabelWidth = 48.dp
 
@@ -87,8 +102,12 @@ private val StarLabelWidth = 48.dp
  * enters the action column beside the same row, Left from any action returns to the board.
  */
 @Composable
-fun GameScreen(level: Int = 1, modifier: Modifier = Modifier) {
-    val vm: GameViewModel = viewModel(key = "level-$level") { GameViewModel(level) }
+fun GameScreen(
+    level: Int = 1,
+    modifier: Modifier = Modifier,
+    store: GameStore = rememberGameStore(),
+) {
+    val vm: GameViewModel = viewModel(key = "level-$level") { GameViewModel(level, store) }
     vm.motion = LocalMotionSpec.current
     val game = vm.game
     val boardState by game.board.state.collectAsStateWithLifecycle()
@@ -115,7 +134,7 @@ fun GameScreen(level: Int = 1, modifier: Modifier = Modifier) {
     // Back pauses; it is always consumed here so it can never leave or discard the game.
     BackHandler { game.back() }
     // Backgrounding or TV sleep pauses the game and stops the clock.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { game.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { game.pauseAway() }
 
     val clock = gameState.clock
     var elapsedMs by remember { mutableLongStateOf(0L) }
@@ -235,9 +254,24 @@ fun GameScreen(level: Int = 1, modifier: Modifier = Modifier) {
             exit = fadeOut(overlayFade),
         ) {
             PauseSheet(
+                title = if (gameState.welcomeBack) "Welcome back" else "Paused",
+                message = if (gameState.welcomeBack) WELCOME_BACK_MESSAGE else null,
                 summary = "Level $level · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
                 onResume = game::resume,
                 onRestart = game::requestRestart,
+            )
+        }
+        AnimatedVisibility(
+            visible = gameState.overlay == GameOverlay.CorruptSave,
+            enter = fadeIn(overlayFade),
+            exit = fadeOut(overlayFade),
+        ) {
+            InfoDialog(
+                title = "We couldn't restore your last game",
+                body = "The saved board was damaged, so it was cleared to keep things safe. " +
+                    "Your solved levels, stars and settings are fine.",
+                buttonLabel = "OK",
+                onDismiss = game::dismissNotice,
             )
         }
         AnimatedVisibility(

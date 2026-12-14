@@ -79,4 +79,19 @@ class PlayClockTest {
         assertEquals("1:02:03", formatElapsed(3_723_000))
         assertEquals("0:00", formatElapsed(-5))
     }
+
+    @Test
+    fun `a restored clock holds its time, is paused and continues on resume`() {
+        val clock = PlayClock.restored(elapsedMillis = 12_000, started = true)
+        assertFalse(clock.isRunning)
+        assertEquals(12_000L, clock.elapsedMillis(seconds(999)))
+        assertEquals(15_000L, clock.resume(seconds(100)).elapsedMillis(seconds(103)))
+    }
+
+    @Test
+    fun `a restored game with no play yet still waits for the first slide`() {
+        val clock = PlayClock.restored(elapsedMillis = 0, started = false)
+        assertEquals(clock, clock.resume(seconds(5)))
+        assertTrue(clock.start(seconds(5)).isRunning)
+    }
 }

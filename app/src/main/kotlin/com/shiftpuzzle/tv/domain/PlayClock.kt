@@ -37,8 +37,12 @@ data class PlayClock(
         return total / NANOS_PER_MILLI
     }
 
-    private companion object {
-        const val NANOS_PER_MILLI = 1_000_000L
+    companion object {
+        private const val NANOS_PER_MILLI = 1_000_000L
+
+        /** A paused clock holding [elapsedMillis] of play time, e.g. after restoring a saved game. */
+        fun restored(elapsedMillis: Long, started: Boolean): PlayClock =
+            PlayClock(accumulatedNanos = elapsedMillis * NANOS_PER_MILLI, started = started)
     }
 }
 
