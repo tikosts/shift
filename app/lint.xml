@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The TV banner is specified as a single xhdpi (320x180 px) asset; all other icons are vectors. -->
+    <issue id="IconMissingDensityFolder" severity="ignore" />
+</lint>
