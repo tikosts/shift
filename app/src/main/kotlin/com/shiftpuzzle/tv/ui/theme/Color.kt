@@ -1,6 +1,7 @@
 package com.shiftpuzzle.tv.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.shiftpuzzle.tv.model.Tier
 
 /**
  * Night newsstand colour tokens (the design spec §2, the product spec §7).
@@ -54,4 +55,13 @@ object ShiftColors {
         require(value in 1..15) { "Tile value must be 1..15, was $value" }
         return rows[(value - 1) / 4]
     }
+}
+
+/** Colour of a campaign tier (chips, board tint, level nodes). */
+fun tierColor(tier: Tier): Color = when (tier) {
+    Tier.Beginner -> ShiftColors.TierBeginner
+    Tier.Easy -> ShiftColors.TierEasy
+    Tier.Normal -> ShiftColors.TierNormal
+    Tier.Advanced -> ShiftColors.TierAdvanced
+    Tier.Expert -> ShiftColors.TierExpert
 }

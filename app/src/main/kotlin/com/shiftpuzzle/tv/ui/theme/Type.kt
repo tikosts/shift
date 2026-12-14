@@ -79,7 +79,13 @@ object ShiftType {
     val CaptionSmall = inter(10.sp, FontWeight.SemiBold)
     val Hint = inter(MinSize, FontWeight.SemiBold)
 
-    /** Tile digits: 0.44 × tile edge (≈ 36 sp on the 81 dp gameplay tile), tabular, on-colour. */
+    /**
+     * Gameplay tile digits (81 dp tiles): 23 sp, as in the prototype's gameplay board and the product spec §7
+     * (≈ 46 px at 1080p). The design spec's 0.44 × tile applies to the small preview boards only.
+     */
+    val TileNumberGameplay = grotesk(23.sp, tabular = true).copy(color = ShiftColors.OnColor)
+
+    /** Digits on small preview boards (hero, welcome, results): 0.44 × tile edge, tabular, on-colour. */
     fun tileNumber(tileSize: Dp): TextStyle =
         grotesk((tileSize.value * TILE_NUMBER_RATIO).sp, tabular = true).copy(color = ShiftColors.OnColor)
 
@@ -95,5 +101,6 @@ object ShiftType {
             "Button" to Button, "ButtonSmall" to ButtonSmall,
             "BodyLarge" to BodyLarge, "Body" to Body, "BodySmall" to BodySmall,
             "Caption" to Caption, "CaptionSmall" to CaptionSmall, "Hint" to Hint,
+            "TileNumberGameplay" to TileNumberGameplay,
         )
 }
