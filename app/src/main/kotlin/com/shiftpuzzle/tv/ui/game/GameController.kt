@@ -3,6 +3,7 @@ package com.shiftpuzzle.tv.ui.game
 import com.shiftpuzzle.tv.data.GameSaveSink
 import com.shiftpuzzle.tv.domain.BoardNavigation
 import com.shiftpuzzle.tv.domain.GameRules
+import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.PlayClock
 import com.shiftpuzzle.tv.domain.SaveGame
 import com.shiftpuzzle.tv.domain.toSaved
@@ -42,6 +43,8 @@ data class GameState(
     val toast: ToastMessage? = null,
     /** The pause sheet reads "Welcome back": the game was restored, or the app was away (the product spec §14.10). */
     val welcomeBack: Boolean = false,
+    /** Set the moment the puzzle is solved; the screen shows it after the solved animation. */
+    val result: LevelResult? = null,
 )
 
 /**
@@ -53,7 +56,7 @@ data class GameState(
  * - The clock starts on the first slide, runs only with no overlay showing, and stops when solved.
  * - Back pauses; Back on the pause sheet resumes; Back on a dialog is its safe action.
  * - After the solving move the board is locked and Back/pause are ignored.
- * - Restart at 0 moves needs no confirmation (a toast instead).
+ * - Restart at 0 moves needs no confirmation (a toast instead); on a solved board it does nothing.
  */
 class GameController(
     initial: GameSession,
@@ -64,6 +67,8 @@ class GameController(
     selected: Cell = GameRules.initialSelection(initial.board),
     initialState: GameState = GameState(),
     private val saver: GameSaveSink = GameSaveSink.None,
+    /** Called once on the solving slide with the finished game and its play time; records progress. */
+    private val onSolved: (GameSession, Long) -> LevelResult? = { _, _ -> null },
 ) {
     val board = BoardController(initial = initial, scope = scope, slideMillis = slideMillis, selected = selected)
 
@@ -142,8 +147,7 @@ class GameController(
     fun requestRestart() {
         val fromPause = _state.value.overlay == GameOverlay.Pause
         when {
-            // Interim until the results screen (M6): a solved board can be replayed without a dialog.
-            solved -> restartNow()
+            solved -> Unit // input is locked from the solving move until the results screen
             board.state.value.session.moveCount == 0 -> showToast(ToastKind.AlreadyAtStart)
             else -> setOverlay(GameOverlay.RestartConfirm(fromPause))
         }
@@ -197,7 +201,13 @@ class GameController(
                     it.copy(clock = if (event.solved) it.clock.start(now).stop(now) else it.clock.start(now))
                 }
                 touched = true
-                if (event.solved) saver.clear() else saveNow() // nothing unfinished is left to continue
+                if (event.solved) {
+                    saver.clear() // nothing unfinished is left to continue
+                    val result = onSolved(board.state.value.session, elapsedMillis())
+                    _state.update { it.copy(result = result) }
+                } else {
+                    saveNow()
+                }
             }
             BoardEvent.Undone -> saveNow()
             BoardEvent.NothingToUndo -> showToast(ToastKind.NothingToUndo)

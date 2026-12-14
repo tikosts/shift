@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -43,9 +42,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
-import com.shiftpuzzle.tv.data.FileGameStore
 import com.shiftpuzzle.tv.data.GameStore
+import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.domain.BoardNavigation
+import com.shiftpuzzle.tv.domain.LevelRecord
+import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.StarPace
 import com.shiftpuzzle.tv.domain.formatElapsed
 import com.shiftpuzzle.tv.domain.pace
@@ -65,7 +66,6 @@ import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
 import com.shiftpuzzle.tv.ui.theme.tierColor
 import kotlinx.coroutines.delay
-import java.io.File
 
 object GameTags {
     const val SCREEN = "game-screen"
@@ -83,13 +83,6 @@ private const val TIMER_TICK_MS = 200L
 private const val WELCOME_BACK_MESSAGE =
     "Your game was paused while SHIFT was away. Nothing was lost; the timer did not run."
 
-/** The unfinished-game file in the app's private storage. */
-@Composable
-private fun rememberGameStore(): GameStore {
-    val context = LocalContext.current.applicationContext
-    return remember { FileGameStore(File(context.filesDir, "current_game.txt")) }
-}
-
 /** Room for "★★★" on one line in the star pace card. */
 private val StarLabelWidth = 48.dp
 
@@ -103,11 +96,15 @@ private val StarLabelWidth = 48.dp
  */
 @Composable
 fun GameScreen(
-    level: Int = 1,
+    level: Int,
+    store: GameStore,
+    progress: ProgressRepository,
+    onSolved: (LevelResult) -> Unit,
     modifier: Modifier = Modifier,
-    store: GameStore = rememberGameStore(),
+    /** A new attempt at the same level (Replay) needs a fresh game, so it gets its own state holder. */
+    attempt: Int = 0,
 ) {
-    val vm: GameViewModel = viewModel(key = "level-$level") { GameViewModel(level, store) }
+    val vm: GameViewModel = viewModel(key = "level-$level-$attempt") { GameViewModel(level, store, progress) }
     vm.motion = LocalMotionSpec.current
     val game = vm.game
     val boardState by game.board.state.collectAsStateWithLifecycle()
@@ -136,6 +133,15 @@ fun GameScreen(
     // Backgrounding or TV sleep pauses the game and stops the clock.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { game.pauseAway() }
 
+    // Solved: the result is already recorded; after the hop animation the Results screen takes over.
+    val result = gameState.result
+    LaunchedEffect(result) {
+        if (result != null) {
+            delay(motion.solvedToResultsMs.toLong())
+            onSolved(result)
+        }
+    }
+
     val clock = gameState.clock
     var elapsedMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(clock) {
@@ -156,6 +162,8 @@ fun GameScreen(
     val tier = tierColor(vm.spec.tier)
     val pace = vm.starRules.pace(session.moveCount, session.initialDistance)
     val canUndo = boardState.canUndo()
+    val progressState by progress.progress.collectAsStateWithLifecycle()
+    val record = progressState.record(level)
 
     Box(
         modifier = modifier
@@ -187,7 +195,7 @@ fun GameScreen(
                     verticalArrangement = Arrangement.spacedBy(ShiftDimens.GameSideGap),
                 ) {
                     StarPaceCard(pace, motion)
-                    BestCard()
+                    BestCard(record)
                 }
                 GameBoard(
                     state = boardState,
@@ -221,6 +229,7 @@ fun GameScreen(
                         area = GameFocus.Restart,
                         label = "Restart",
                         icon = ShiftIcon.Restart,
+                        enabled = !boardState.solved,
                         tag = GameTags.RESTART,
                         onClick = game::requestRestart,
                         requesters = requesters,
@@ -420,9 +429,9 @@ private fun PaceBar(used: Float, onPace: Boolean, motion: MotionSpec) {
     }
 }
 
-/** Best record for this level. Records are saved from M5/M6 on; until then there is none to show. */
+/** Best record for this level: stars, moves and time (each the best ever, possibly from different attempts). */
 @Composable
-private fun BestCard() {
+private fun BestCard(record: LevelRecord?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -431,7 +440,11 @@ private fun BestCard() {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("Best ·", style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted))
-        Text("no record yet", style = ShiftType.BodySmall)
+        Text(
+            record?.let { "${starGlyphs(it.bestStars)} ${moveCountText(it.bestMoves)} · ${formatElapsed(it.bestTimeMillis)}" }
+                ?: "no record yet",
+            style = ShiftType.BodySmall,
+        )
     }
 }
 

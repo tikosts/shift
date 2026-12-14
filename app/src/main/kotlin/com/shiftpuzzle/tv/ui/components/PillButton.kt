@@ -42,6 +42,7 @@ import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.model.Direction
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
+import com.shiftpuzzle.tv.ui.theme.ShiftAlpha
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import com.shiftpuzzle.tv.ui.theme.ShiftDimens
@@ -78,6 +79,18 @@ data class PillStyle(
 
         /** On the dark pause sheet. */
         val Sheet = Default.copy(container = ShiftColors.SheetButton, ringGap = ShiftColors.Raised)
+
+        /** On a full-colour screen such as Results: 14 % ink, inverting to solid ink when focused. */
+        fun onColor(screen: Color) = PillStyle(
+            container = ShiftColors.OnColor.copy(alpha = ShiftAlpha.ON_COLOR_PILL),
+            content = ShiftColors.OnColor,
+            focusedContainer = ShiftColors.OnColor,
+            focusedContent = ShiftColors.Focus,
+            ringGap = screen,
+            ring = ShiftColors.OnColor,
+            small = ShiftColors.OnColor,
+            focusedSmall = ShiftColors.SheetBody,
+        )
 
         /** On a light confirmation dialog: focused buttons invert to ink with a cream gap. */
         val Dialog = PillStyle(

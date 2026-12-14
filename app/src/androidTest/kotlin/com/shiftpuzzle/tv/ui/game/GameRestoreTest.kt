@@ -13,6 +13,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.shiftpuzzle.tv.data.FileGameStore
+import com.shiftpuzzle.tv.data.FileProgressStore
+import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.GameRules
 import com.shiftpuzzle.tv.domain.LevelCatalog
@@ -55,7 +57,10 @@ class GameRestoreTest {
 
     private fun show() {
         val store = store
-        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store) } }
+        val progress = ProgressRepository(FileProgressStore(File(compose.activity.cacheDir, "progress-$testId.txt")))
+        compose.setContent {
+            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}) }
+        }
         compose.waitForIdle()
     }
 

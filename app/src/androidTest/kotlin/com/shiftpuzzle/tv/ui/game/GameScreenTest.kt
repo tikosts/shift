@@ -13,6 +13,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.shiftpuzzle.tv.data.FileGameStore
+import com.shiftpuzzle.tv.data.FileProgressStore
+import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
@@ -35,7 +37,10 @@ class GameScreenTest {
     fun setUp() {
         // A private, empty store per test: the screen must not read or write the app's real saved game.
         val store = FileGameStore(File(compose.activity.cacheDir, "test-${System.nanoTime()}.txt"))
-        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store) } }
+        val progress = ProgressRepository(FileProgressStore(File(compose.activity.cacheDir, "progress-${System.nanoTime()}.txt")))
+        compose.setContent {
+            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}) }
+        }
         compose.waitForIdle()
     }
 

@@ -54,6 +54,9 @@ object ShiftColors {
     /** Label of a destructive button inside a light dialog. */
     val DialogDanger = Color(0xFFC2402F)
 
+    /** Secondary text on a cream result card. */
+    val CardMuted = Color(0xFF55566A)
+
     /** Unfocused button on the dark pause sheet, and body text there. */
     val SheetButton = Color(0xFF363A50)
     val SheetBody = Color(0xFFC9CBD8)

@@ -23,6 +23,7 @@ object ShiftShapes {
     fun cursor(tileSize: Dp): Shape = RoundedCornerShape(cursorRadius(tileSize))
 
     val IconTile = RoundedCornerShape(10.dp)
+    val Confetti = RoundedCornerShape(4.dp)
     val LevelNode = RoundedCornerShape(15.dp)
     val CardSmall = RoundedCornerShape(16.dp)
     val Card = RoundedCornerShape(18.dp)

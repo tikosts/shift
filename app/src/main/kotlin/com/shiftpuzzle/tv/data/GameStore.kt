@@ -20,10 +20,7 @@ interface GameStore {
     fun clear()
 }
 
-/**
- * A single file in the app's private storage. Writes go to a temporary file first and are then renamed
- * over the real one, so a crash or power cut mid-write leaves the previous save intact.
- */
+/** A single file in the app's private storage, written atomically (see [writeAtomically]). */
 class FileGameStore(private val file: File) : GameStore {
     private val temp = File(file.parentFile, file.name + ".tmp")
 
@@ -41,15 +38,7 @@ class FileGameStore(private val file: File) : GameStore {
     }
 
     @Synchronized
-    override fun write(save: SaveGame) {
-        file.parentFile?.mkdirs()
-        temp.writeText(SaveCodec.encode(save), Charsets.UTF_8)
-        if (!temp.renameTo(file)) {
-            // Some file systems refuse to rename over an existing file.
-            file.delete()
-            if (!temp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
-        }
-    }
+    override fun write(save: SaveGame) = writeAtomically(file, SaveCodec.encode(save))
 
     @Synchronized
     override fun clear() {

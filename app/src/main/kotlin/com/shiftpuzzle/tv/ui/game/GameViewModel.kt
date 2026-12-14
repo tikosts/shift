@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shiftpuzzle.tv.data.GameSaver
 import com.shiftpuzzle.tv.data.GameStore
+import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.GameRestorer
 import com.shiftpuzzle.tv.domain.GameRules
@@ -19,9 +20,9 @@ import com.shiftpuzzle.tv.ui.theme.MotionSpec
  * - a valid save for this level is restored, paused, on the "Welcome back" sheet;
  * - a damaged save is dropped and the player is told once;
  * - a valid save for a different game is left untouched (nothing is written until the player acts).
- * The solved sequence and results arrive in M6.
+ * Solving a level records the result in [progress] at once.
  */
-class GameViewModel(level: Int, store: GameStore) : ViewModel() {
+class GameViewModel(level: Int, store: GameStore, progress: ProgressRepository) : ViewModel() {
 
     /** Current animation values, set by the screen from the theme so slide timing matches the UI. */
     @Volatile
@@ -71,6 +72,9 @@ class GameViewModel(level: Int, store: GameStore) : ViewModel() {
             selected = selected,
             initialState = state,
             saver = GameSaver(store),
+            onSolved = { solved, elapsed ->
+                progress.complete(level, solved.moveCount, elapsed, solved.initialDistance)
+            },
         )
     }
 }

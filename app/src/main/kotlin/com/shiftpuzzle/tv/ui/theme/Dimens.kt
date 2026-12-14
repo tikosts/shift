@@ -57,6 +57,12 @@ object ShiftDimens {
     val PaceBarHeight = 7.dp
     val ActionColumnWidth = 150.dp
 
+    // Results screen
+    val ResultsStarSide = 50.dp
+    val ResultsStarCentre = 70.dp
+    val ResultsCardWidth = 118.dp
+    val ResultsBoardTile = 54.dp
+
     // Overlays
     val ConfirmDialogPaddingHorizontal = 26.dp
     val ConfirmDialogPaddingVertical = 24.dp
@@ -74,4 +80,5 @@ object ShiftAlpha {
     const val MOVABLE_ARROW = 0.45f
     const val ON_COLOR_PILL = 0.14f
     const val SCRIM = 0.74f
+    const val STAR_OFF_FILL = 0.16f
 }

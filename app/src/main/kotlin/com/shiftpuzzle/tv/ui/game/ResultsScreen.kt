@@ -1,0 +1,265 @@
+package com.shiftpuzzle.tv.ui.game
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.shiftpuzzle.tv.domain.LevelResult
+import com.shiftpuzzle.tv.domain.formatElapsed
+import com.shiftpuzzle.tv.model.Board
+import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.ui.board.ShiftBoard
+import com.shiftpuzzle.tv.ui.components.PillButton
+import com.shiftpuzzle.tv.ui.components.PillStyle
+import com.shiftpuzzle.tv.ui.components.ShiftIcon
+import com.shiftpuzzle.tv.ui.components.StarRow
+import com.shiftpuzzle.tv.ui.theme.ShiftColors
+import com.shiftpuzzle.tv.ui.theme.ShiftDimens
+import com.shiftpuzzle.tv.ui.theme.ShiftShapes
+import com.shiftpuzzle.tv.ui.theme.ShiftType
+import com.shiftpuzzle.tv.ui.theme.tierColor
+
+object ResultsTags {
+    const val SCREEN = "results-screen"
+    const val TITLE = "results-title"
+    const val NEXT = "results-next"
+    const val REPLAY = "results-replay"
+    const val BADGES = "results-badges"
+    const val ADVICE = "results-advice"
+}
+
+/** The "★ → ★★★" style star glyphs used in badges and the best-record line. */
+fun starGlyphs(count: Int): String = "★".repeat(count)
+
+/** The record badges at the top of the Results screen (the design spec §4.8). Never negative in tone. */
+fun resultBadges(result: LevelResult): List<String> = buildList {
+    val previous = result.previous
+    if (result.firstClear) add("First clear")
+    if (previous != null && result.improvedStars) {
+        add("Improved ${starGlyphs(previous.bestStars)} → ${starGlyphs(result.stars)}")
+    }
+    if (result.newBestMoves) add("New best · ${moveCountText(result.moves)}")
+    if (result.newBestTime) add("New best time · ${formatElapsed(result.timeMillis)}")
+    if (!result.firstClear && !result.anyNewRecord) {
+        add(
+            "No new record · best stays ${moveCountText(result.current.bestMoves)}, " +
+                formatElapsed(result.current.bestTimeMillis),
+        )
+    }
+}
+
+/** The advice line under the cards: how to reach the next rating. */
+fun resultAdvice(result: LevelResult): String = when (result.stars) {
+    3 -> "Excellent efficiency."
+    1 -> "Three stars needs ${moveCountText(result.threeStarLimit)} or fewer; " +
+        "two stars needs ${result.twoStarLimit}. Replay to try again."
+    else -> "Three stars needs ${moveCountText(result.threeStarLimit)} or fewer. Replay to try again."
+}
+
+fun resultTitle(result: LevelResult): String =
+    if (result.isFinalLevel) "Final level solved" else "Level ${result.level} solved"
+
+/**
+ * The Results screen: full tier colour, record badges, stars, three cards, advice and actions, with the
+ * solved board on the right. Back does nothing here yet (its parent, the Levels screen, arrives in M7)
+ * but is always consumed so it can't leave the app by accident.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ResultsScreen(
+    result: LevelResult,
+    onNextLevel: () -> Unit,
+    onReplay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { }
+    val screen = tierColor(result.tier)
+    val style = remember(screen) { PillStyle.onColor(screen) }
+    val next = remember { FocusRequester() }
+    val replay = remember { FocusRequester() }
+    val hasNext = !result.isFinalLevel
+    LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(screen)
+            .testTag(ResultsTags.SCREEN),
+    ) {
+        Confetti()
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 60.dp, end = ShiftDimens.SafeHorizontal, top = 34.dp, bottom = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                FlowRow(
+                    modifier = Modifier.testTag(ResultsTags.BADGES),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    resultBadges(result).forEach { badge ->
+                        Text(
+                            badge,
+                            style = ShiftType.Caption.copy(color = ShiftColors.OnBackground),
+                            modifier = Modifier
+                                .background(ShiftColors.OnColor, ShiftShapes.Pill)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                Text(
+                    resultTitle(result),
+                    style = ShiftType.HeadingLarge.copy(color = ShiftColors.OnColor),
+                    modifier = Modifier.testTag(ResultsTags.TITLE).semantics { heading() },
+                )
+                StarRow(filled = result.stars, animate = true, modifier = Modifier.padding(vertical = 2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    val previous = result.previous
+                    ResultCard(
+                        label = "Moves",
+                        value = result.moves.toString(),
+                        note = if (result.newBestMoves && previous != null) {
+                            "was ${previous.bestMoves}"
+                        } else {
+                            "best ${result.current.bestMoves}"
+                        },
+                    )
+                    ResultCard(
+                        label = "Time",
+                        value = formatElapsed(result.timeMillis),
+                        note = if (result.newBestTime && previous != null) {
+                            "was ${formatElapsed(previous.bestTimeMillis)}"
+                        } else {
+                            "not scored"
+                        },
+                    )
+                    ResultCard(
+                        label = "3 stars at",
+                        value = "≤ ${result.threeStarLimit}",
+                        note = "minimum ${result.initialDistance}",
+                    )
+                }
+                Text(
+                    resultAdvice(result),
+                    style = ShiftType.BodySmall.copy(color = ShiftColors.OnColor),
+                    modifier = Modifier.testTag(ResultsTags.ADVICE),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    if (hasNext) {
+                        PillButton(
+                            label = "Next level",
+                            icon = ShiftIcon.Play,
+                            onClick = onNextLevel,
+                            style = style,
+                            focusRequester = next,
+                            onDirection = { direction ->
+                                if (direction == Direction.Right) replay.requestFocus()
+                                true
+                            },
+                            modifier = Modifier.testTag(ResultsTags.NEXT),
+                        )
+                    }
+                    PillButton(
+                        label = "Replay",
+                        icon = ShiftIcon.Restart,
+                        onClick = onReplay,
+                        style = style,
+                        focusRequester = replay,
+                        onDirection = { direction ->
+                            if (direction == Direction.Left && hasNext) next.requestFocus()
+                            true
+                        },
+                        modifier = Modifier.testTag(ResultsTags.REPLAY),
+                    )
+                }
+            }
+            Box(Modifier.graphicsLayer { rotationZ = 3f }) {
+                ShiftBoard(
+                    board = Board.Solved,
+                    tint = ShiftColors.OnColor,
+                    tileSize = ShiftDimens.ResultsBoardTile,
+                    gap = 7.dp,
+                    numberStyle = ShiftType.tileNumber(ShiftDimens.ResultsBoardTile),
+                    showMovable = false,
+                    solved = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultCard(label: String, value: String, note: String) {
+    Column(
+        modifier = Modifier
+            .width(ShiftDimens.ResultsCardWidth)
+            .background(ShiftColors.OnBackground, ShiftShapes.CardSmall)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(label, style = ShiftType.Caption.copy(color = ShiftColors.CardMuted))
+        Text(value, style = ShiftType.StatValueSmall.copy(color = ShiftColors.OnColor))
+        Text(note, style = ShiftType.CaptionSmall.copy(color = ShiftColors.CardMuted))
+    }
+}
+
+private data class Bit(val x: Float, val y: Float, val size: Dp, val color: Color, val rotation: Float)
+
+/** Ten small tilted squares scattered over the screen, purely decorative. */
+@Composable
+private fun Confetti() {
+    val bits = remember {
+        listOf(
+            Bit(0.62f, 0.08f, 17.dp, ShiftColors.Row1Coral, 12f),
+            Bit(0.80f, 0.14f, 12.dp, ShiftColors.Row2Sun, -20f),
+            Bit(0.92f, 0.62f, 15.dp, ShiftColors.Row3Mint, 30f),
+            Bit(0.70f, 0.86f, 11.dp, ShiftColors.Row4Sky, 8f),
+            Bit(0.55f, 0.70f, 9.dp, ShiftColors.Daily, -14f),
+            Bit(0.96f, 0.30f, 9.dp, ShiftColors.OnBackground, 45f),
+            Bit(0.48f, 0.06f, 11.dp, ShiftColors.Row4Sky, 22f),
+            Bit(0.86f, 0.90f, 14.dp, ShiftColors.Row1Coral, -30f),
+            Bit(0.03f, 0.92f, 11.dp, ShiftColors.Row2Sun, 18f),
+            Bit(0.44f, 0.92f, 8.dp, ShiftColors.OnBackground, -8f),
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        bits.forEach { bit ->
+            Box(
+                Modifier
+                    .offset(x = maxWidth * bit.x, y = maxHeight * bit.y)
+                    .size(bit.size)
+                    .graphicsLayer { rotationZ = bit.rotation }
+                    .background(bit.color, ShiftShapes.Confetti),
+            )
+        }
+    }
+}

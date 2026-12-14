@@ -210,14 +210,53 @@ class GameControllerTest {
     }
 
     @Test
-    fun `a solved board can be replayed without a dialog`() = runTest {
+    fun `restart does nothing once the board is solved`() = runTest {
         val g = game(board = nearlySolved, selected = Cell.at(3, 3))
         g.ok()
         runCurrent()
         g.requestRestart()
+        g.confirmRestart()
         assertEquals(GameOverlay.None, g.overlay())
-        assertEquals(0, g.moves())
-        assertEquals(nearlySolved, g.board.state.value.board)
-        assertFalse(g.state.value.clock.stopped)
+        assertTrue(g.board.state.value.solved)
+        assertEquals(1, g.moves())
+    }
+
+    @Test
+    fun `the result is recorded once, with the final moves and time, on the solving slide`() = runTest {
+        val calls = mutableListOf<Pair<Int, Long>>()
+        val g = GameController(
+            initial = GameRules.start(GameMode.Campaign(1), nearlySolved),
+            scope = backgroundScope,
+            slideMillis = { 0 },
+            nanoTime = { nowNanos },
+            selected = Cell.at(3, 3),
+            onSolved = { session, elapsed ->
+                calls += session.moveCount to elapsed
+                null
+            },
+        )
+        g.ok()
+        runCurrent()
+        advanceClock(50)
+        g.ok() // locked: no second result
+        runCurrent()
+        assertEquals(listOf(1 to 0L), calls)
+    }
+
+    @Test
+    fun `an unsolved move never records a result`() = runTest {
+        var called = false
+        val g = GameController(
+            initial = GameRules.start(GameMode.Campaign(1), start),
+            scope = backgroundScope,
+            slideMillis = { 0 },
+            nanoTime = { nowNanos },
+            selected = Cell.at(2, 3),
+            onSolved = { _, _ -> called = true; null },
+        )
+        g.ok()
+        runCurrent()
+        assertFalse(called)
+        assertNull(g.state.value.result)
     }
 }
