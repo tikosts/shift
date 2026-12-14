@@ -26,6 +26,8 @@ import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
 import com.shiftpuzzle.tv.ui.game.GameTags
 import com.shiftpuzzle.tv.ui.game.ResultsTags
+import com.shiftpuzzle.tv.ui.home.HomeTags
+import com.shiftpuzzle.tv.ui.levels.LevelsTags
 import com.shiftpuzzle.tv.ui.theme.ShiftTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -62,6 +64,8 @@ class ResultsFlowTest {
     private fun solveLevelOneFromWelcomeBack() {
         FileGameStore(gameFile).write(TestSolver.oneMoveFromSolved(level = 1))
         show()
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+        press(HomeTags.PRIMARY, Key.DirectionCenter)
         compose.onNodeWithTag(OverlayTags.PAUSE_SHEET).assertIsDisplayed() // restored, paused
         press(OverlayTags.PAUSE_RESUME, Key.DirectionCenter)
         press(BoardTags.BOARD, Key.DirectionCenter) // the highlight is on the finishing tile
@@ -97,6 +101,17 @@ class ResultsFlowTest {
     }
 
     @Test
+    fun levelsButtonOpensThePathOnTheSolvedLevel() {
+        solveLevelOneFromWelcomeBack()
+        press(ResultsTags.NEXT, Key.DirectionRight)
+        press(ResultsTags.REPLAY, Key.DirectionRight)
+        compose.onNodeWithTag(ResultsTags.LEVELS).assertIsFocused()
+        press(ResultsTags.LEVELS, Key.DirectionCenter)
+        compose.onNodeWithTag(LevelsTags.SCREEN).assertIsDisplayed()
+        compose.onNodeWithText("Level 1 · Beginner").assertIsDisplayed()
+    }
+
+    @Test
     fun nextLevelOpensTheNextLevelFresh() {
         solveLevelOneFromWelcomeBack()
         press(ResultsTags.NEXT, Key.DirectionCenter)
@@ -120,11 +135,15 @@ class ResultsFlowTest {
     }
 
     @Test
-    fun launchingAfterAClearOpensTheNextUnsolvedLevel() {
+    fun homeOffersTheNextUnsolvedLevelAfterAClear() {
         FileProgressStore(progressFile).write(
             PlayerProgress(mapOf(1 to LevelRecord(3, 9, 40_000)), Totals(9, 40_000, 1)),
         )
         show()
+        compose.onNodeWithText("Play next level").assertIsDisplayed()
+        compose.onNodeWithText("Level 2 · Beginner").assertIsDisplayed()
+        press(HomeTags.PRIMARY, Key.DirectionCenter)
+        compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         assertNotNull(FileProgressStore(progressFile).read().record(1))
     }

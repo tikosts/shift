@@ -30,6 +30,9 @@ sealed interface GameOverlay {
 
     /** "Restart Level N?"; [fromPause] says whether Cancel returns to the pause sheet or to the board. */
     data class RestartConfirm(val fromPause: Boolean) : GameOverlay
+
+    /** "Leave this game?" opened from the pause sheet; the game is already saved. */
+    data object LeaveConfirm : GameOverlay
 }
 
 enum class ToastKind { NothingToUndo, AlreadyAtStart }
@@ -165,6 +168,15 @@ class GameController(
     // ---- Back ----
 
     /** The remote's Back key. Always handled here so Back can never leave or discard the game. */
+    /** Pause sheet → "Main menu": asks before leaving. Cancelling returns to the pause sheet. */
+    fun requestLeave() {
+        if (_state.value.overlay == GameOverlay.Pause) setOverlay(GameOverlay.LeaveConfirm)
+    }
+
+    fun cancelLeave() {
+        if (_state.value.overlay == GameOverlay.LeaveConfirm) setOverlay(GameOverlay.Pause)
+    }
+
     fun back() {
         if (solved) return
         when (_state.value.overlay) {
@@ -172,6 +184,7 @@ class GameController(
             GameOverlay.Pause -> resume()
             GameOverlay.CorruptSave -> dismissNotice()
             is GameOverlay.RestartConfirm -> cancelRestart()
+            GameOverlay.LeaveConfirm -> cancelLeave()
         }
     }
 

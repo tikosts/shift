@@ -39,7 +39,7 @@ class GameScreenTest {
         val store = FileGameStore(File(compose.activity.cacheDir, "test-${System.nanoTime()}.txt"))
         val progress = ProgressRepository(FileProgressStore(File(compose.activity.cacheDir, "progress-${System.nanoTime()}.txt")))
         compose.setContent {
-            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}) }
+            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}, onExit = {}) }
         }
         compose.waitForIdle()
     }

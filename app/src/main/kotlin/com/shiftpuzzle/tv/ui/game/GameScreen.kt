@@ -100,6 +100,7 @@ fun GameScreen(
     store: GameStore,
     progress: ProgressRepository,
     onSolved: (LevelResult) -> Unit,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
     /** A new attempt at the same level (Replay) needs a fresh game, so it gets its own state holder. */
     attempt: Int = 0,
@@ -268,6 +269,7 @@ fun GameScreen(
                 summary = "Level $level · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
                 onResume = game::resume,
                 onRestart = game::requestRestart,
+                onMainMenu = game::requestLeave,
             )
         }
         AnimatedVisibility(
@@ -296,6 +298,21 @@ fun GameScreen(
                 confirmLabel = "Restart",
                 onCancel = game::cancelRestart,
                 onConfirm = game::confirmRestart,
+            )
+        }
+        AnimatedVisibility(
+            visible = gameState.overlay == GameOverlay.LeaveConfirm,
+            enter = fadeIn(overlayFade),
+            exit = fadeOut(overlayFade),
+        ) {
+            ConfirmDialog(
+                title = "Leave this game?",
+                body = "Your board, moves and time are saved on this TV. " +
+                    "Choose Continue on the home screen to pick up where you left off.",
+                cancelLabel = "Keep playing",
+                confirmLabel = "Main menu",
+                onCancel = game::cancelLeave,
+                onConfirm = onExit,
             )
         }
     }

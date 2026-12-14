@@ -33,6 +33,7 @@ object OverlayTags {
     const val PAUSE_SHEET = "pause-sheet"
     const val PAUSE_RESUME = "pause-resume"
     const val PAUSE_RESTART = "pause-restart"
+    const val PAUSE_MENU = "pause-menu"
     const val CONFIRM_DIALOG = "confirm-dialog"
     const val CONFIRM_CANCEL = "confirm-cancel"
     const val CONFIRM_OK = "confirm-ok"
@@ -56,19 +57,20 @@ private fun Scrim(modifier: Modifier = Modifier, content: @Composable () -> Unit
 /**
  * The pause sheet: dark raised card with stacked buttons. Resume is focused first; Up/Down move between
  * the buttons, Left/Right do nothing (focus can't escape to the board underneath).
- * "Main menu" joins when the home screen exists (M7).
  */
 @Composable
 fun PauseSheet(
     summary: String,
     onResume: () -> Unit,
     onRestart: () -> Unit,
+    onMainMenu: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "Paused",
     message: String? = null,
 ) {
     val resume = remember { FocusRequester() }
     val restart = remember { FocusRequester() }
+    val menu = remember { FocusRequester() }
     LaunchedEffect(Unit) { resume.requestFocus() }
     Scrim(modifier) {
         Column(
@@ -99,8 +101,17 @@ fun PauseSheet(
                     onClick = onRestart,
                     style = PillStyle.Sheet,
                     focusRequester = restart,
-                    onDirection = consuming(Direction.Up to resume),
+                    onDirection = consuming(Direction.Up to resume, Direction.Down to menu),
                     modifier = Modifier.fillMaxWidth().testTag(OverlayTags.PAUSE_RESTART),
+                )
+                PillButton(
+                    label = "Main menu",
+                    icon = ShiftIcon.Home,
+                    onClick = onMainMenu,
+                    style = PillStyle.Sheet,
+                    focusRequester = menu,
+                    onDirection = consuming(Direction.Up to restart),
+                    modifier = Modifier.fillMaxWidth().testTag(OverlayTags.PAUSE_MENU),
                 )
             }
         }

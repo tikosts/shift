@@ -27,6 +27,10 @@ data class PlayerProgress(
 
     fun record(level: Int): LevelRecord? = levels[level]
 
+    fun solvedIn(tier: Tier): Int = tier.levels.count { it in levels }
+    fun starsIn(tier: Tier): Int = tier.levels.sumOf { levels[it]?.bestStars ?: 0 }
+    val threeStarCount: Int get() = levels.values.count { it.bestStars == 3 }
+
     /** Linear unlock: level 1 is open; level N + 1 opens when level N is solved with any rating. */
     fun isUnlocked(level: Int): Boolean =
         level in 1..LevelCatalog.LEVEL_COUNT && (level == 1 || levels.containsKey(level - 1))

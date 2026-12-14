@@ -1,0 +1,373 @@
+package com.shiftpuzzle.tv.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.shiftpuzzle.tv.domain.DailyChallenge
+import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.domain.PlayerProgress
+import com.shiftpuzzle.tv.domain.formatElapsed
+import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.model.Tier
+import com.shiftpuzzle.tv.ui.board.ShiftBoard
+import com.shiftpuzzle.tv.ui.components.FocusCard
+import com.shiftpuzzle.tv.ui.components.HintRow
+import com.shiftpuzzle.tv.ui.components.ShiftLogo
+import com.shiftpuzzle.tv.ui.components.ToastPill
+import com.shiftpuzzle.tv.ui.game.moveCountText
+import com.shiftpuzzle.tv.ui.theme.ShiftColors
+import com.shiftpuzzle.tv.ui.theme.ShiftDimens
+import com.shiftpuzzle.tv.ui.theme.ShiftShapes
+import com.shiftpuzzle.tv.ui.theme.ShiftType
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object HomeTags {
+    const val SCREEN = "home-screen"
+    const val PRIMARY = "home-primary"
+    const val LEVELS = "home-levels"
+    const val PROGRESS = "home-progress"
+    const val SETTINGS = "home-settings"
+    const val DAILY = "home-daily"
+    const val TOAST = "home-toast"
+}
+
+/** The unfinished campaign game that the primary card offers to continue. */
+data class ContinueInfo(val level: Int, val moves: Int, val elapsedMillis: Long)
+
+/** Which hub item has focus; restored when the player comes back to Home. */
+enum class HomeFocus { Primary, Levels, Progress, Settings, Daily }
+
+/** What the primary hub card does (the design spec §4.3). */
+sealed interface PrimaryAction {
+    data class Continue(val info: ContinueInfo) : PrimaryAction
+    data class PlayNext(val level: Int, val firstTime: Boolean) : PrimaryAction
+    data object ReplayLevels : PrimaryAction
+}
+
+fun primaryAction(progress: PlayerProgress, saved: ContinueInfo?): PrimaryAction = when {
+    saved != null -> PrimaryAction.Continue(saved)
+    progress.campaignComplete -> PrimaryAction.ReplayLevels
+    else -> PrimaryAction.PlayNext(progress.nextUnsolved() ?: 1, firstTime = progress.solvedCount == 0)
+}
+
+fun primaryTitle(action: PrimaryAction): String = when (action) {
+    is PrimaryAction.Continue -> "Continue"
+    is PrimaryAction.PlayNext -> if (action.firstTime) "Start game" else "Play next level"
+    PrimaryAction.ReplayLevels -> "Replay levels"
+}
+
+fun primarySubtitle(action: PrimaryAction, progress: PlayerProgress): String = when (action) {
+    is PrimaryAction.Continue ->
+        "Level ${action.info.level} · ${moveCountText(action.info.moves)} · ${formatElapsed(action.info.elapsedMillis)}"
+    is PrimaryAction.PlayNext ->
+        "Level ${action.level} · ${Tier.of(action.level).label}"
+    PrimaryAction.ReplayLevels -> "All ${LevelCatalog.LEVEL_COUNT} solved · ${progress.totalStars} stars"
+}
+
+/**
+ * The home hub: Daily hero on the left, four cards on the right. Back asks twice before leaving the app
+ * (a toast first). Focus is explicit: Left/Right switch columns, Up/Down move within the card column.
+ */
+@Composable
+fun HomeScreen(
+    progress: PlayerProgress,
+    saved: ContinueInfo?,
+    today: LocalDate,
+    initialFocus: HomeFocus,
+    onFocusChange: (HomeFocus) -> Unit,
+    onPrimary: (PrimaryAction) -> Unit,
+    onLevels: () -> Unit,
+    onProgress: () -> Unit,
+    onSettings: () -> Unit,
+    onDaily: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** False while a dialog is over the screen; focus returns to the last card when it becomes true again. */
+    active: Boolean = true,
+) {
+    val action = primaryAction(progress, saved)
+    val requesters = remember { HomeFocus.entries.associateWith { FocusRequester() } }
+    var lastCard by remember { mutableStateOf(if (initialFocus == HomeFocus.Daily) HomeFocus.Primary else initialFocus) }
+    fun focus(target: HomeFocus) = requesters.getValue(target).requestFocus()
+    var focusedNow by remember { mutableStateOf(initialFocus) }
+    LaunchedEffect(active) { if (active) focus(focusedNow) }
+
+    // Back: first press shows a toast, a second within the window leaves the app.
+    var exitArmed by remember { mutableStateOf(false) }
+    BackHandler(enabled = active) {
+        if (exitArmed) onExit() else exitArmed = true
+    }
+    LaunchedEffect(exitArmed) {
+        if (exitArmed) {
+            delay(EXIT_WINDOW_MS)
+            exitArmed = false
+        }
+    }
+
+    val column = listOf(HomeFocus.Primary, HomeFocus.Levels, HomeFocus.Progress, HomeFocus.Settings)
+    fun cardDirections(self: HomeFocus): (Direction) -> Boolean = { direction ->
+        val index = column.indexOf(self)
+        when (direction) {
+            Direction.Up -> column.getOrNull(index - 1)?.let(::focus)
+            Direction.Down -> column.getOrNull(index + 1)?.let(::focus)
+            Direction.Left -> focus(HomeFocus.Daily)
+            Direction.Right -> Unit
+        }
+        true
+    }
+
+    Box(
+        modifier
+            .fillMaxSize()
+            // When focus first arrives (e.g. once the window is focused) it enters at the remembered card,
+            // not at whatever happens to be composed first.
+            .focusProperties { onEnter = { requesters.getValue(focusedNow).requestFocus() } }
+            .focusGroup()
+            .testTag(HomeTags.SCREEN),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = ShiftDimens.SafeHorizontal, vertical = ShiftDimens.SafeVertical),
+            verticalArrangement = Arrangement.spacedBy(ShiftDimens.HubGap),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShiftLogo(textSize = ShiftType.LogoSmall.fontSize)
+                Box(Modifier.weight(1f))
+                Chip("★ ${progress.totalStars} / ${LevelCatalog.LEVEL_COUNT * 3}")
+                Chip(
+                    if (progress.campaignComplete) "Campaign complete"
+                    else "${progress.solvedCount} of ${LevelCatalog.LEVEL_COUNT} levels",
+                )
+            }
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(ShiftDimens.HubGap),
+            ) {
+                DailyHero(
+                    today = today,
+                    requester = requesters.getValue(HomeFocus.Daily),
+                    onFocusChange = { if (it) { focusedNow = HomeFocus.Daily; onFocusChange(HomeFocus.Daily) } },
+                    onClick = onDaily,
+                    onRight = { focus(lastCard) },
+                    modifier = Modifier.weight(1.3f).fillMaxHeight(),
+                )
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(ShiftDimens.CardGap),
+                ) {
+                    HubCard(
+                        modifier = Modifier.weight(1f),
+                        title = primaryTitle(action),
+                        subtitle = primarySubtitle(action, progress),
+                        glyph = "▶",
+                        iconColor = ShiftColors.Focus,
+                        primary = true,
+                        tag = HomeTags.PRIMARY,
+                        requester = requesters.getValue(HomeFocus.Primary),
+                        onFocus = { lastCard = HomeFocus.Primary; focusedNow = HomeFocus.Primary; onFocusChange(HomeFocus.Primary) },
+                        onDirection = cardDirections(HomeFocus.Primary),
+                        onClick = { onPrimary(action) },
+                    )
+                    HubCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Levels",
+                        subtitle = "${progress.solvedCount} of ${LevelCatalog.LEVEL_COUNT} solved",
+                        glyph = "${LevelCatalog.LEVEL_COUNT}",
+                        iconColor = ShiftColors.Row3Mint,
+                        tag = HomeTags.LEVELS,
+                        requester = requesters.getValue(HomeFocus.Levels),
+                        onFocus = { lastCard = HomeFocus.Levels; focusedNow = HomeFocus.Levels; onFocusChange(HomeFocus.Levels) },
+                        onDirection = cardDirections(HomeFocus.Levels),
+                        onClick = onLevels,
+                    )
+                    HubCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Progress",
+                        subtitle = "${progress.totalStars} stars · ${progress.threeStarCount} three-star levels",
+                        glyph = "★",
+                        iconColor = ShiftColors.Row2Sun,
+                        tag = HomeTags.PROGRESS,
+                        requester = requesters.getValue(HomeFocus.Progress),
+                        onFocus = { lastCard = HomeFocus.Progress; focusedNow = HomeFocus.Progress; onFocusChange(HomeFocus.Progress) },
+                        onDirection = cardDirections(HomeFocus.Progress),
+                        onClick = onProgress,
+                    )
+                    HubCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Settings",
+                        subtitle = "Sound, motion, reset",
+                        glyph = "⚙",
+                        iconColor = ShiftColors.Raised,
+                        tag = HomeTags.SETTINGS,
+                        requester = requesters.getValue(HomeFocus.Settings),
+                        onFocus = { lastCard = HomeFocus.Settings; focusedNow = HomeFocus.Settings; onFocusChange(HomeFocus.Settings) },
+                        onDirection = cardDirections(HomeFocus.Settings),
+                        onClick = onSettings,
+                    )
+                }
+            }
+            HintRow(listOf("◀ ▲ ▼ ▶" to "Move", "OK" to "Select", "BACK" to "Exit"))
+        }
+        if (exitArmed) ToastPill("Press BACK again to exit SHIFT", Modifier.testTag(HomeTags.TOAST))
+    }
+}
+
+/** How long a first Back press waits for a second one. */
+const val EXIT_WINDOW_MS = 2_200L
+
+@Composable
+private fun Chip(text: String) {
+    Text(
+        text,
+        style = ShiftType.Caption.copy(color = ShiftColors.OnBackground),
+        modifier = Modifier
+            .background(ShiftColors.Raised, ShiftShapes.Pill)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun HubCard(
+    title: String,
+    subtitle: String,
+    glyph: String,
+    iconColor: Color,
+    tag: String,
+    requester: FocusRequester,
+    onFocus: () -> Unit,
+    onDirection: (Direction) -> Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+) {
+    FocusCard(
+        onClick = onClick,
+        cornerRadius = 16.dp,
+        focusRequester = requester,
+        onFocusChange = { if (it) onFocus() },
+        onDirection = onDirection,
+        modifier = modifier.fillMaxWidth().testTag(tag),
+    ) {
+        val fill = if (primary) ShiftColors.Campaign else ShiftColors.Surface
+        val text = if (primary) ShiftColors.OnColor else ShiftColors.OnBackground
+        val sub = if (primary) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(fill, ShiftShapes.CardSmall)
+                .padding(horizontal = ShiftDimens.HubCardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier.size(ShiftDimens.IconTile).background(iconColor, ShiftShapes.IconTile),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(glyph, style = ShiftType.CardTitleSmall.copy(color = ShiftColors.OnColor))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = ShiftType.CardTitle.copy(color = text))
+                Text(subtitle, style = ShiftType.BodySmall.copy(color = sub))
+            }
+            Text("›", style = ShiftType.CardTitle.copy(color = text))
+        }
+    }
+}
+
+@Composable
+private fun DailyHero(
+    today: LocalDate,
+    requester: FocusRequester,
+    onFocusChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    onRight: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spec = remember(today) { DailyChallenge.forDate(today) }
+    FocusCard(
+        onClick = onClick,
+        cornerRadius = 22.dp,
+        focusRequester = requester,
+        onFocusChange = onFocusChange,
+        onDirection = { direction ->
+            if (direction == Direction.Right) onRight()
+            true
+        },
+        modifier = modifier.testTag(HomeTags.DAILY),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ShiftColors.Daily, ShiftShapes.Hero)
+                .padding(
+                    horizontal = ShiftDimens.DailyHeroPaddingHorizontal,
+                    vertical = ShiftDimens.DailyHeroPaddingVertical,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Daily Challenge", style = ShiftType.ButtonSmall.copy(color = ShiftColors.OnColor))
+                Text(
+                    "Daily #${DailyChallenge.number(today)}",
+                    style = ShiftType.DisplaySmall.copy(color = ShiftColors.OnColor),
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    dateLine(today),
+                    style = ShiftType.Body.copy(color = ShiftColors.OnColor),
+                )
+                Text(
+                    "Coming soon",
+                    style = ShiftType.ButtonSmall.copy(color = ShiftColors.Focus),
+                    modifier = Modifier
+                        .background(ShiftColors.OnColor, ShiftShapes.Pill)
+                        .padding(horizontal = 17.dp, vertical = 8.dp),
+                )
+            }
+            if (spec != null) {
+                ShiftBoard(
+                    board = spec.board,
+                    tint = ShiftColors.OnColor,
+                    tileSize = ShiftDimens.DailyHeroBoardTile,
+                    gap = 4.5.dp,
+                    numberStyle = ShiftType.tileNumber(ShiftDimens.DailyHeroBoardTile),
+                    showMovable = false,
+                )
+            }
+        }
+    }
+}
+
+private val DateLine = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+
+fun dateLine(date: LocalDate): String = "${date.format(DateLine)} · Normal"

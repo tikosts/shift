@@ -259,4 +259,33 @@ class GameControllerTest {
         assertFalse(called)
         assertNull(g.state.value.result)
     }
+
+    @Test
+    fun `main menu from the pause sheet asks first and cancel returns to the pause sheet`() = runTest {
+        val g = game()
+        g.pause()
+        g.requestLeave()
+        assertEquals(GameOverlay.LeaveConfirm, g.overlay())
+        g.cancelLeave()
+        assertEquals(GameOverlay.Pause, g.overlay())
+    }
+
+    @Test
+    fun `back on the leave dialog is the safe action`() = runTest {
+        val g = game()
+        g.pause()
+        g.requestLeave()
+        g.back()
+        assertEquals(GameOverlay.Pause, g.overlay())
+    }
+
+    @Test
+    fun `leaving can only be requested from the pause sheet and keeps the clock stopped`() = runTest {
+        val g = game()
+        g.requestLeave()
+        assertEquals(GameOverlay.None, g.overlay())
+        g.pause()
+        g.requestLeave()
+        assertTrue(!g.state.value.clock.isRunning)
+    }
 }

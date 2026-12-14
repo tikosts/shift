@@ -18,7 +18,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Small line icons drawn in code (no icon library needed). Decorative: the button label carries the meaning. */
-enum class ShiftIcon { Undo, Restart, Pause, Play }
+enum class ShiftIcon { Undo, Restart, Pause, Play, Home }
 
 @Composable
 fun ShiftIconGlyph(icon: ShiftIcon, color: Color, size: Dp, modifier: Modifier = Modifier) {
@@ -35,6 +35,21 @@ fun ShiftIconGlyph(icon: ShiftIcon, color: Color, size: Dp, modifier: Modifier =
                         moveTo(8f, 5f)
                         lineTo(19f, 12f)
                         lineTo(8f, 19f)
+                        close()
+                    },
+                    color,
+                )
+                ShiftIcon.Home -> drawPath(
+                    Path().apply {
+                        moveTo(4f, 11f)
+                        lineTo(12f, 4f)
+                        lineTo(20f, 11f)
+                        lineTo(20f, 20f)
+                        lineTo(14f, 20f)
+                        lineTo(14f, 14f)
+                        lineTo(10f, 14f)
+                        lineTo(10f, 20f)
+                        lineTo(4f, 20f)
                         close()
                     },
                     color,

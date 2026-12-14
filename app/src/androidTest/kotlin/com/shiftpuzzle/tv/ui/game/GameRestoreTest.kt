@@ -59,7 +59,7 @@ class GameRestoreTest {
         val store = store
         val progress = ProgressRepository(FileProgressStore(File(compose.activity.cacheDir, "progress-$testId.txt")))
         compose.setContent {
-            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}) }
+            ShiftTheme(motionMode = MotionMode.Off) { GameScreen(level = 1, store = store, progress = progress, onSolved = {}, onExit = {}) }
         }
         compose.waitForIdle()
     }

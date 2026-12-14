@@ -57,6 +57,18 @@ object ShiftDimens {
     val PaceBarHeight = 7.dp
     val ActionColumnWidth = 150.dp
 
+    // Home and Levels
+    val HubGap = 18.dp
+    val HubCardPadding = 14.dp
+    val HubRingGap = 3.dp
+    val HubRingWidth = 2.5.dp
+    val DailyHeroBoardTile = 33.dp
+    val DailyHeroPaddingHorizontal = 26.dp
+    val DailyHeroPaddingVertical = 24.dp
+    val PathLine = 3.dp
+    val LevelNodeLabelGap = 10.dp
+    val LevelDetailSquare = 44.dp
+
     // Results screen
     val ResultsStarSide = 50.dp
     val ResultsStarCentre = 70.dp

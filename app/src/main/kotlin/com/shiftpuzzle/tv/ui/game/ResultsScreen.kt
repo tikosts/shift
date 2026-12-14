@@ -48,6 +48,7 @@ object ResultsTags {
     const val TITLE = "results-title"
     const val NEXT = "results-next"
     const val REPLAY = "results-replay"
+    const val LEVELS = "results-levels"
     const val BADGES = "results-badges"
     const val ADVICE = "results-advice"
 }
@@ -85,8 +86,7 @@ fun resultTitle(result: LevelResult): String =
 
 /**
  * The Results screen: full tier colour, record badges, stars, three cards, advice and actions, with the
- * solved board on the right. Back does nothing here yet (its parent, the Levels screen, arrives in M7)
- * but is always consumed so it can't leave the app by accident.
+ * solved board on the right. Back goes to the Levels path.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -94,13 +94,15 @@ fun ResultsScreen(
     result: LevelResult,
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
+    onLevels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler { }
+    BackHandler(onBack = onLevels)
     val screen = tierColor(result.tier)
     val style = remember(screen) { PillStyle.onColor(screen) }
     val next = remember { FocusRequester() }
     val replay = remember { FocusRequester() }
+    val levels = remember { FocusRequester() }
     val hasNext = !result.isFinalLevel
     LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
 
@@ -196,10 +198,26 @@ fun ResultsScreen(
                         style = style,
                         focusRequester = replay,
                         onDirection = { direction ->
-                            if (direction == Direction.Left && hasNext) next.requestFocus()
+                            when (direction) {
+                                Direction.Left -> if (hasNext) next.requestFocus()
+                                Direction.Right -> levels.requestFocus()
+                                else -> Unit
+                            }
                             true
                         },
                         modifier = Modifier.testTag(ResultsTags.REPLAY),
+                    )
+                    PillButton(
+                        label = "Levels",
+                        icon = ShiftIcon.Home,
+                        onClick = onLevels,
+                        style = style,
+                        focusRequester = levels,
+                        onDirection = { direction ->
+                            if (direction == Direction.Left) replay.requestFocus()
+                            true
+                        },
+                        modifier = Modifier.testTag(ResultsTags.LEVELS),
                     )
                 }
             }
