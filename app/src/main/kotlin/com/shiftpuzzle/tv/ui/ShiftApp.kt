@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.shiftpuzzle.tv.data.GameStore
 import com.shiftpuzzle.tv.data.ProgressRepository
 import com.shiftpuzzle.tv.data.ProgressStore
+import com.shiftpuzzle.tv.data.SettingsRepository
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.DailyResult
@@ -41,20 +42,23 @@ import com.shiftpuzzle.tv.ui.home.HomeFocus
 import com.shiftpuzzle.tv.ui.home.HomeScreen
 import com.shiftpuzzle.tv.ui.home.PrimaryAction
 import com.shiftpuzzle.tv.ui.levels.LevelsScreen
+import com.shiftpuzzle.tv.ui.progress.ProgressScreen
+import com.shiftpuzzle.tv.ui.settings.SettingsScreen
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
-import com.shiftpuzzle.tv.ui.theme.ShiftTheme
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** Where the player is. Settings and Progress screens arrive in a later milestone. */
+/** Where the player is. The Welcome and How to play screens arrive in a later milestone. */
 private sealed interface AppScreen {
     data class Home(val focus: HomeFocus = HomeFocus.Primary) : AppScreen
 
     /** [focusLevel] is the level the path should highlight when it opens. */
     data class Levels(val focusLevel: Int) : AppScreen
     data object Daily : AppScreen
+    data object Settings : AppScreen
+    data object Progress : AppScreen
 
     /** [attempt] changes on Replay so the puzzle starts from a fresh game. */
     data class Playing(val mode: GameMode, val attempt: Int = 0) : AppScreen
@@ -75,10 +79,12 @@ private const val TOAST_MS = 2_200L
 fun ShiftApp(
     gameStore: GameStore = rememberGameStore(),
     progressStore: ProgressStore = rememberProgressStore(),
+    settings: SettingsRepository,
     today: () -> LocalDate = { LocalDate.now(ZoneOffset.UTC) },
 ) {
     val repository = remember(progressStore) { ProgressRepository(progressStore) }
     val progress by repository.progress.collectAsState()
+    val currentSettings by settings.settings.collectAsState()
     var screen: AppScreen by remember(repository) { mutableStateOf(AppScreen.Home()) }
     var guard by remember { mutableStateOf<StartGuard?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -90,7 +96,10 @@ fun ShiftApp(
     }
     val activity = LocalActivity.current
     // Make sure the last result is on disk if the TV goes to sleep or the app is sent away.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { repository.flush() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        repository.flush()
+        settings.flush()
+    }
 
     /** The unfinished game on disk, if any (read again each time a screen needs it). */
     fun savedGame(): ContinueInfo? {
@@ -140,8 +149,8 @@ fun ShiftApp(
                         onLevels = {
                             screen = AppScreen.Levels(progress.nextUnsolved() ?: 1)
                         },
-                        onProgress = { toast = SOON_TOAST },
-                        onSettings = { toast = SOON_TOAST },
+                        onProgress = { screen = AppScreen.Progress },
+                        onSettings = { screen = AppScreen.Settings },
                         onDaily = { screen = AppScreen.Daily },
                         onExit = { activity?.finish() },
                         active = guard == null,
@@ -170,6 +179,23 @@ fun ShiftApp(
                         onBack = { screen = AppScreen.Home(HomeFocus.Daily) },
                     )
                 }
+                AppScreen.Settings -> SettingsScreen(
+                    settings = currentSettings,
+                    progress = progress,
+                    hasUnfinishedGame = remember { savedGame() != null },
+                    onChange = settings::update,
+                    onHowToPlay = { toast = SOON_TOAST },
+                    onReset = {
+                        repository.reset()
+                        gameStore.clear() // an unfinished game belongs to the progress that was just cleared
+                    },
+                    onBack = { screen = AppScreen.Home(HomeFocus.Settings) },
+                )
+                AppScreen.Progress -> ProgressScreen(
+                    progress = progress,
+                    today = today(),
+                    onBack = { screen = AppScreen.Home(HomeFocus.Progress) },
+                )
                 is AppScreen.Playing -> GameScreen(
                     mode = current.mode,
                     attempt = current.attempt,
@@ -225,5 +251,5 @@ object TestTags {
 @Preview(device = "id:tv_1080p", showBackground = true, backgroundColor = 0xFF12131C)
 @Composable
 private fun ShiftAppPreview() {
-    ShiftTheme { ShiftApp() }
+    ShiftRoot()
 }

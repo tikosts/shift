@@ -22,6 +22,7 @@ import com.shiftpuzzle.tv.domain.StarRules
 import com.shiftpuzzle.tv.domain.Totals
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.testutil.TestSolver
+import com.shiftpuzzle.tv.testutil.testSettings
 import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
 import com.shiftpuzzle.tv.ui.game.GameTags
@@ -52,7 +53,7 @@ class ResultsFlowTest {
     private fun show() {
         val game = FileGameStore(gameFile)
         val progress = FileProgressStore(progressFile)
-        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { ShiftApp(game, progress) } }
+        compose.setContent { ShiftTheme(motionMode = MotionMode.Off) { ShiftApp(game, progress, settings = testSettings(compose.activity.cacheDir, "settings-$id")) } }
         compose.waitForIdle()
     }
 

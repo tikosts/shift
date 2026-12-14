@@ -19,6 +19,7 @@ import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.Totals
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.testutil.TestSolver
+import com.shiftpuzzle.tv.testutil.testSettings
 import com.shiftpuzzle.tv.ui.components.OverlayTags
 import com.shiftpuzzle.tv.ui.game.GameTags
 import com.shiftpuzzle.tv.ui.home.HomeTags
@@ -47,7 +48,7 @@ class NavigationFlowTest {
         FileProgressStore(progressFile).write(progress)
         compose.setContent {
             ShiftTheme(motionMode = MotionMode.Off) {
-                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile), today = { day })
+                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile), today = { day }, settings = testSettings(compose.activity.cacheDir, "settings-$id"))
             }
         }
         compose.waitForIdle()

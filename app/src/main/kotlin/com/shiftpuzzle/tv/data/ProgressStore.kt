@@ -160,6 +160,13 @@ class ProgressRepository(
         return result
     }
 
+    /** Clears every level, Daily and total (Settings → Reset progress, after the player confirmed). */
+    @Synchronized
+    fun reset() {
+        _progress.value = PlayerProgress()
+        executor.execute { runCatching { store.write(PlayerProgress()) } }
+    }
+
     /** Records a solved Daily and returns what to show. A repeat of an already-solved date is practice only. */
     @Synchronized
     fun completeDaily(date: LocalDate, moves: Int, timeMillis: Long, initialDistance: Int): DailyResult {

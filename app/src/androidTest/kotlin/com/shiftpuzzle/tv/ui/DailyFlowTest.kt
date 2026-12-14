@@ -20,6 +20,7 @@ import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.Totals
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.testutil.TestSolver
+import com.shiftpuzzle.tv.testutil.testSettings
 import com.shiftpuzzle.tv.ui.board.BoardTags
 import com.shiftpuzzle.tv.ui.components.OverlayTags
 import com.shiftpuzzle.tv.ui.daily.DailyTags
@@ -54,7 +55,7 @@ class DailyFlowTest {
         FileProgressStore(progressFile).write(progress)
         compose.setContent {
             ShiftTheme(motionMode = MotionMode.Off) {
-                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile), today = { now })
+                ShiftApp(FileGameStore(gameFile), FileProgressStore(progressFile), today = { now }, settings = testSettings(compose.activity.cacheDir, "settings-$id"))
             }
         }
         compose.waitForIdle()
