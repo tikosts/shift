@@ -2,6 +2,7 @@ package com.shiftpuzzle.tv.domain
 
 import com.shiftpuzzle.tv.model.Board
 import com.shiftpuzzle.tv.model.Cell
+import kotlin.math.abs
 
 /**
  * Generates puzzles by reverse-shuffling the solved board with legal moves (the product spec §4), so every
@@ -16,6 +17,25 @@ object PuzzleGenerator {
         require(depth >= 1) { "Shuffle depth must be at least 1, was $depth" }
         return shuffle(seed, depth).last()
     }
+
+    /** A generated board with the seed that produced it and its Manhattan distance D. */
+    data class Generated(val seed: Long, val board: Board, val distance: Int)
+
+    /**
+     * Generates one board per seed (all at [depth]) and keeps the one whose D is closest to
+     * [targetDistance]. Ties prefer the lower D, then the earlier seed. Boards in [exclude] are skipped.
+     * Returns null only if every candidate is excluded.
+     */
+    fun closestTo(
+        targetDistance: Int,
+        depth: Int,
+        seeds: List<Long>,
+        exclude: Set<Board> = emptySet(),
+    ): Generated? = seeds
+        .map { seed -> generate(seed, depth).let { Generated(seed, it, PuzzleEngine.manhattan(it)) } }
+        .filter { it.board !in exclude }
+        // minByOrNull keeps the first of equal keys, i.e. the earliest seed.
+        .minByOrNull { abs(it.distance - targetDistance) * 2 + if (it.distance > targetDistance) 1 else 0 }
 
     /** Every board along the shuffle, starting with the solved board; exposed for tests. */
     internal fun shuffle(seed: Long, depth: Int): List<Board> {

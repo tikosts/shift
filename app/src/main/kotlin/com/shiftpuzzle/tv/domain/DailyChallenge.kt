@@ -2,7 +2,6 @@ package com.shiftpuzzle.tv.domain
 
 import com.shiftpuzzle.tv.model.DailySpec
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 /**
  * The Daily Challenge: one board per UTC date, the same for every player with this [Ruleset],
@@ -12,31 +11,37 @@ object DailyChallenge {
     /** Normal-tier depth, as in the prototype. */
     const val SHUFFLE_DEPTH = 36
 
-    /**
-     * "Daily #1". Also the earliest plausible TV clock: before it the Daily is unavailable.
-     * Placeholder from the prototype until the release date is confirmed.
-     */
-    val EPOCH: LocalDate = LocalDate.of(2026, 8, 1)
+    /** The Daily is a Normal-tier puzzle: aim for the middle of Normal's D range. */
+    const val TARGET_DISTANCE = 22
+
+    /** Candidate boards per day; the one with D closest to [TARGET_DISTANCE] is used. */
+    const val CANDIDATES = 16
+
+    /** The first Daily ever (confirmed by the product owner). Before it the TV clock is implausible: Daily unavailable. */
+    val EPOCH: LocalDate = LocalDate.of(2026, 1, 1)
 
     fun isAvailable(utcDate: LocalDate): Boolean = !utcDate.isBefore(EPOCH)
 
-    /** Day number since [EPOCH], 1-based. */
-    fun number(utcDate: LocalDate): Int = ChronoUnit.DAYS.between(EPOCH, utcDate).toInt() + 1
+    /**
+     * "Daily #N" restarts every year: N is the day of the UTC year (1 January = #1, 31 December = #365 or #366).
+     * The board still differs every day, because the seed uses the full date.
+     */
+    fun number(utcDate: LocalDate): Int = utcDate.dayOfYear
 
-    fun seedKey(utcDate: LocalDate): String = "shift/${Ruleset.VERSION}/daily/$utcDate"
+    fun seedKey(utcDate: LocalDate, attempt: Int): String = "shift/${Ruleset.VERSION}/daily/$utcDate/$attempt"
 
     /** The Daily for [utcDate], or null if the date is before [EPOCH] (implausible TV clock). */
     fun forDate(utcDate: LocalDate): DailySpec? {
         if (!isAvailable(utcDate)) return null
-        val seed = ShiftRandom.hash(seedKey(utcDate))
-        val board = PuzzleGenerator.generate(seed, SHUFFLE_DEPTH)
+        val seeds = (0 until CANDIDATES).map { ShiftRandom.hash(seedKey(utcDate, it)) }
+        val best = checkNotNull(PuzzleGenerator.closestTo(TARGET_DISTANCE, SHUFFLE_DEPTH, seeds))
         return DailySpec(
             date = utcDate,
             number = number(utcDate),
             shuffleDepth = SHUFFLE_DEPTH,
-            seed = seed,
-            board = board,
-            initialDistance = PuzzleEngine.manhattan(board),
+            seed = best.seed,
+            board = best.board,
+            initialDistance = best.distance,
         )
     }
 }

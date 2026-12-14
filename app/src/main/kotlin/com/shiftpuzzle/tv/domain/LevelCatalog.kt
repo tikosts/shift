@@ -5,12 +5,17 @@ import com.shiftpuzzle.tv.model.LevelSpec
 import com.shiftpuzzle.tv.model.Tier
 
 /**
- * The 50 campaign levels. Each level's board is derived from a readable seed key and its shuffle
- * depth, so it is identical on every device for this [Ruleset]. If a board repeats an earlier level,
- * the next attempt seed is used, so no two campaign boards are the same.
+ * The 50 campaign levels, identical on every device for this [Ruleset].
+ *
+ * Random shuffles partly cancel themselves out, so shuffle depth alone gives uneven difficulty.
+ * For each level the catalog therefore generates [CANDIDATES] boards (seed keys with attempts
+ * 0 until [CANDIDATES], all at the level's depth) and keeps the one whose Manhattan distance D is
+ * closest to [targetDistance]. Ties prefer the lower D, then the earlier attempt. Boards already used
+ * by an earlier level are skipped, so no two campaign boards are the same.
  */
 object LevelCatalog {
     const val LEVEL_COUNT = 50
+    const val CANDIDATES = 64
 
     val levels: List<LevelSpec> by lazy { build() }
 
@@ -20,40 +25,44 @@ object LevelCatalog {
      * Depth grows linearly across a tier, from its lowest to its highest depth, rounded half up
      * with integer math. Level 1 = 8, level 5 = 15, level 50 = 90.
      */
-    fun shuffleDepth(level: Int): Int {
-        val tier = Tier.of(level)
-        val span = tier.depths.last - tier.depths.first
-        val steps = maxOf(1, tier.levels.last - tier.levels.first)
-        val numerator = span * (level - tier.levels.first)
-        return tier.depths.first + (2 * numerator + steps) / (2 * steps)
-    }
+    fun shuffleDepth(level: Int): Int = interpolate(level, Tier.of(level).depths)
+
+    /** Target D grows linearly across a tier's [Tier.targetDistances], rounded half up. */
+    fun targetDistance(level: Int): Int = interpolate(level, Tier.of(level).targetDistances)
 
     fun seedKey(level: Int, attempt: Int): String = "shift/${Ruleset.VERSION}/campaign/$level/$attempt"
 
+    private fun interpolate(level: Int, range: IntRange): Int {
+        val tier = Tier.of(level)
+        val span = range.last - range.first
+        val steps = maxOf(1, tier.levels.last - tier.levels.first)
+        val numerator = span * (level - tier.levels.first)
+        return range.first + (2 * numerator + steps) / (2 * steps)
+    }
+
     private fun build(): List<LevelSpec> {
-        val seen = HashSet<Board>()
+        val used = HashSet<Board>()
         return (1..LEVEL_COUNT).map { number ->
             val depth = shuffleDepth(number)
-            var attempt = 0
-            var seed: Long
-            var board: Board
-            do {
-                seed = ShiftRandom.hash(seedKey(number, attempt++))
-                board = PuzzleGenerator.generate(seed, depth)
-            } while (!seen.add(board))
+            val target = targetDistance(number)
+            val seeds = (0 until CANDIDATES).map { ShiftRandom.hash(seedKey(number, it)) }
+            val best = checkNotNull(PuzzleGenerator.closestTo(target, depth, seeds, exclude = used)) {
+                "Level $number: every candidate board was already used"
+            }
+            used += best.board
             LevelSpec(
                 number = number,
                 tier = Tier.of(number),
                 shuffleDepth = depth,
-                seed = seed,
-                board = board,
-                initialDistance = PuzzleEngine.manhattan(board),
+                seed = best.seed,
+                board = best.board,
+                initialDistance = best.distance,
             )
         }
     }
 }
 
-/** Version of the generation rules. Changing seeds, depths or the generator must bump it. */
+/** Version of the generation rules. Changing seeds, depths, targets or the generator must bump it. */
 object Ruleset {
-    const val VERSION = "v1"
+    const val VERSION = "v2"
 }

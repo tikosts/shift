@@ -2,13 +2,17 @@ package com.shiftpuzzle.tv.model
 
 import java.time.LocalDate
 
-/** Difficulty tiers of the campaign (the product spec §4). "Master" (51+) is not part of v1. */
-enum class Tier(val label: String, val levels: IntRange, val depths: IntRange) {
-    Beginner("Beginner", 1..5, 8..15),
-    Easy("Easy", 6..10, 16..25),
-    Normal("Normal", 11..20, 26..40),
-    Advanced("Advanced", 21..35, 41..60),
-    Expert("Expert", 36..50, 61..90),
+/**
+ * Difficulty tiers of the campaign (the product spec §4). "Master" (51+) is not part of v1.
+ * [depths] are shuffle depths; [targetDistances] are the Manhattan distances D the catalog aims for,
+ * so difficulty rises steadily (D is a difficulty signal, not the optimal solution length).
+ */
+enum class Tier(val label: String, val levels: IntRange, val depths: IntRange, val targetDistances: IntRange) {
+    Beginner("Beginner", 1..5, 8..15, 6..12),
+    Easy("Easy", 6..10, 16..25, 13..18),
+    Normal("Normal", 11..20, 26..40, 19..25),
+    Advanced("Advanced", 21..35, 41..60, 26..32),
+    Expert("Expert", 36..50, 61..90, 33..38),
     ;
 
     companion object {
