@@ -1,0 +1,65 @@
+package com.shiftpuzzle.tv.ui.theme
+
+import androidx.compose.ui.unit.dp
+
+/** Sizes and spacing from the design spec §1 and §3, on the 960 × 540 dp canvas. */
+object ShiftDimens {
+    // Overscan-safe area: no text or focusable item outside it.
+    val SafeHorizontal = 48.dp
+    val SafeVertical = 27.dp
+
+    // Board
+    val TileGameplay = 81.dp
+    val TileGap = 9.dp
+    val BoardPadding = 9.dp
+    val BoardTintPadding = 12.dp
+    val TileLip = 5.dp
+    val TileLift = 3.dp
+    val MovableArrowWidth = 7.dp
+    val MovableArrowHeight = 8.dp
+    val MovableArrowInset = 6.dp
+    val InvalidRingGap = 2.dp
+    val InvalidRingWidth = 2.dp
+    val CursorRingGap = 2.5.dp
+    val CursorRingWidth = 2.dp
+    val EmptyHairline = 1.dp
+
+    // Pill button
+    val PillHeight = 34.dp
+    val PillPaddingHorizontal = 17.dp
+    val PillIcon = 13.dp
+    val PillIconGap = 9.dp
+    val PillRingGap = 2.dp
+    val PillRingWidth = 1.5.dp
+    val PillLift = 2.dp
+    const val PILL_FOCUS_SCALE = 1.02f
+
+    // Cards
+    val CardRingGap = 3.dp
+    val CardRingWidth = 2.5.dp
+    val CardLift = 2.dp
+    val CardGap = 10.dp
+    val IconTile = 39.dp
+    val SettingIconTile = 43.dp
+
+    // Level path
+    val LevelNode = 66.dp
+    val LevelNodeZigzag = 21.dp
+    val NodeRingGap = 3.5.dp
+    val NodeRingWidth = 3.dp
+    const val NODE_FOCUS_SCALE = 1.1f
+
+    // Overlays
+    val ConfirmDialogWidth = 440.dp
+    val PauseSheetWidth = 340.dp
+    val ToastBottom = 44.dp
+}
+
+/** Opacity tokens from the design spec §2–3. */
+object ShiftAlpha {
+    const val BOARD_TINT = 0.18f
+    const val TILE_LIP = 0.22f
+    const val MOVABLE_ARROW = 0.45f
+    const val ON_COLOR_PILL = 0.14f
+    const val SCRIM = 0.74f
+}

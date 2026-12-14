@@ -19,6 +19,12 @@ object ShiftColors {
     val EmptyHairline = Color(0xFF2E3144)
     val LogoHairline = Color(0xFF3A4352)
 
+    /** Label of a disabled (still focusable) pill button. */
+    val DisabledText = Color(0xFF6E7186)
+
+    /** Title of a destructive SettingCard (Reset progress). */
+    val DangerTitle = Color(0xFFFF9A8E)
+
     val Row1Coral = Color(0xFFFF7A6B)
     val Row2Sun = Color(0xFFFFC94A)
     val Row3Mint = Color(0xFF43D6A1)

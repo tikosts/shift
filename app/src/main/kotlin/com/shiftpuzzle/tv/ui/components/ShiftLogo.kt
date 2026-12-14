@@ -14,16 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
-import com.shiftpuzzle.tv.ui.theme.ShiftFonts
+import com.shiftpuzzle.tv.ui.theme.ShiftType
 
 /**
  * SHIFT logo: 2×2 mark (coral, sun, mint, empty well) + wordmark.
@@ -32,7 +28,7 @@ import com.shiftpuzzle.tv.ui.theme.ShiftFonts
 @Composable
 fun ShiftLogo(
     modifier: Modifier = Modifier,
-    textSize: TextUnit = 32.sp,
+    textSize: TextUnit = ShiftType.Logo.fontSize,
 ) {
     val unit = textSize.value / 32f
     Row(
@@ -43,13 +39,7 @@ fun ShiftLogo(
         LogoMark(cell = (13 * unit).dp, gap = (2.5f * unit).dp, radius = (3 * unit).dp)
         Text(
             text = "SHIFT",
-            style = TextStyle(
-                fontFamily = ShiftFonts.SpaceGrotesk,
-                fontWeight = FontWeight.Bold,
-                fontSize = textSize,
-                letterSpacing = 0.06.em,
-                color = ShiftColors.OnBackground,
-            ),
+            style = ShiftType.Logo.copy(fontSize = textSize),
         )
     }
 }
