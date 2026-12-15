@@ -51,6 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -243,6 +247,13 @@ fun GameScreen(
     val campaignLevel = (mode as? GameMode.Campaign)?.level
     val screenModifier = modifier.fillMaxSize().testTag(GameTags.SCREEN)
     val body: @Composable BoxScope.() -> Unit = {
+        if (remainingMs != null) {
+            UrgentFrame(
+                on = gameState.timeUp || (Countdown.isUrgent(remainingMs) && clock.isRunning),
+                pulse = motion.mode == MotionMode.Full,
+                fadeIn = motion.mode != MotionMode.Off,
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -488,6 +499,56 @@ private fun StatPill(
         if (note != null) Text(note, style = ShiftType.Caption.copy(color = labelColor))
     }
 }
+
+/**
+ * The last 10 seconds of a gold bonus: a soft red glow along all four screen edges, over the background and under
+ * the content. It breathes with the pill in Full motion, stays steady with reduced motion, and appears at once
+ * with animations off. It never takes focus or input.
+ */
+@Composable
+private fun BoxScope.UrgentFrame(on: Boolean, pulse: Boolean, fadeIn: Boolean) {
+    val visible by animateFloatAsState(
+        targetValue = if (on) 1f else 0f,
+        animationSpec = if (fadeIn) tween(300) else snap(),
+        label = "urgent-frame-visible",
+    )
+    if (visible <= 0f) return
+    val breathe = if (pulse) {
+        rememberInfiniteTransition(label = "urgent-frame").animateFloat(
+            initialValue = URGENT_FRAME_LOW,
+            targetValue = URGENT_FRAME_HIGH,
+            animationSpec = infiniteRepeatable(tween(URGENT_PULSE_HALF_MS), RepeatMode.Reverse),
+            label = "urgent-frame-alpha",
+        ).value
+    } else {
+        URGENT_FRAME_STEADY
+    }
+    val red = ShiftColors.Danger
+    Box(
+        Modifier
+            .matchParentSize()
+            .drawBehind {
+                val depth = size.minDimension * URGENT_FRAME_DEPTH
+                val edge = red.copy(alpha = breathe * visible)
+                val clear = red.copy(alpha = 0f)
+                drawRect(Brush.verticalGradient(listOf(edge, clear), startY = 0f, endY = depth), size = Size(size.width, depth))
+                drawRect(
+                    Brush.verticalGradient(listOf(clear, edge), startY = size.height - depth, endY = size.height),
+                    topLeft = Offset(0f, size.height - depth), size = Size(size.width, depth),
+                )
+                drawRect(Brush.horizontalGradient(listOf(edge, clear), startX = 0f, endX = depth), size = Size(depth, size.height))
+                drawRect(
+                    Brush.horizontalGradient(listOf(clear, edge), startX = size.width - depth, endX = size.width),
+                    topLeft = Offset(size.width - depth, 0f), size = Size(depth, size.height),
+                )
+            },
+    )
+}
+
+private const val URGENT_FRAME_DEPTH = 0.13f
+private const val URGENT_FRAME_LOW = 0.35f
+private const val URGENT_FRAME_HIGH = 0.75f
+private const val URGENT_FRAME_STEADY = 0.55f
 
 /** The urgent pulse: 1 s per cycle, up to 1.06 x (the v1.2 spec §3.4). */
 private const val URGENT_PULSE_SCALE = 1.06f
