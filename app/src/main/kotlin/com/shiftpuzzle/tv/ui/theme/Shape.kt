@@ -33,8 +33,6 @@ object ShiftShapes {
     val CardLarge = RoundedCornerShape(20.dp)
     val Hero = RoundedCornerShape(22.dp)
     val Dialog = RoundedCornerShape(22.dp)
-    val BoardFrame = RoundedCornerShape(22.dp)
-    val BoardTint = RoundedCornerShape(30.dp)
 
     /** Buttons, chips, toasts. */
     val Pill: Shape = CircleShape

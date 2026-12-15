@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,17 +155,21 @@ fun ShiftBoard(
 ) {
     val motion = LocalMotionSpec.current
     val grid = tileSize * Board.SIZE + gap * (Board.SIZE - 1)
-    val frameShape = ShiftShapes.BoardFrame
+    // Concentric corners: each outer shape's radius is the inner one's plus the space between them, so the
+    // gap stays the same width around the corners as along the straight edges.
+    val frameRadius = ShiftShapes.tileRadius(tileSize, cornerScale) + gap
+    val frameShape = RoundedCornerShape(frameRadius)
+    val tintShape = RoundedCornerShape(frameRadius + ShiftDimens.BoardTintPadding)
     Box(
         modifier = modifier
-            .background(tint.copy(alpha = ShiftAlpha.BOARD_TINT), ShiftShapes.BoardTint)
+            .background(tint.copy(alpha = ShiftAlpha.BOARD_TINT), tintShape)
             .padding(ShiftDimens.BoardTintPadding),
     ) {
         Box(
             Modifier
                 .drawBehind {
                     if (solved) {
-                        drawOutsideRing(22.dp, gap = 0.dp, width = 2.5.dp, color = ShiftColors.Success, gapColor = null)
+                        drawOutsideRing(frameRadius, gap = 0.dp, width = 2.5.dp, color = ShiftColors.Success, gapColor = null)
                     }
                 }
                 .shadow(18.dp, frameShape, clip = false)
