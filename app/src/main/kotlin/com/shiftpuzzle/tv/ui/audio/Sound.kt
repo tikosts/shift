@@ -17,23 +17,21 @@ fun BoardEvent.toCue(): SoundCue? = when (this) {
     BoardEvent.NothingToUndo -> null
 }
 
-/** Background music plays only when the player turned it on and the app is on screen. */
-fun shouldPlayMusic(settings: AppSettings, appVisible: Boolean): Boolean = settings.music && appVisible
-
 interface SoundPlayer {
     fun play(cue: SoundCue)
-    fun setMusic(playing: Boolean)
+    /** Fades to [track] (null = fade out to silence). Calling it again with the same track changes nothing. */
+    fun setMusic(track: MusicTrack?)
     fun release()
 }
 
 /** Used by previews and tests, and when nothing is provided: no output at all. */
 object SilentSoundPlayer : SoundPlayer {
     override fun play(cue: SoundCue) = Unit
-    override fun setMusic(playing: Boolean) = Unit
+    override fun setMusic(track: MusicTrack?) = Unit
     override fun release() = Unit
 }
 
-/** Drops effects while "Sound effects" is off. Music is driven separately by [shouldPlayMusic]. */
+/** Drops effects while "Sound effects" is off. Music is driven separately by [musicTrackFor]. */
 class SettingsGatedSoundPlayer(
     private val delegate: SoundPlayer,
     private val settings: () -> AppSettings,

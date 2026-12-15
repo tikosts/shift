@@ -7,7 +7,11 @@ import com.shiftpuzzle.tv.ui.audio.SettingsGatedSoundPlayer
 import com.shiftpuzzle.tv.ui.audio.SilentSoundPlayer
 import com.shiftpuzzle.tv.ui.audio.SoundCue
 import com.shiftpuzzle.tv.ui.audio.SoundPlayer
-import com.shiftpuzzle.tv.ui.audio.shouldPlayMusic
+import com.shiftpuzzle.tv.ui.audio.MusicScene
+import com.shiftpuzzle.tv.ui.audio.MusicTrack
+import com.shiftpuzzle.tv.ui.audio.gainTarget
+import com.shiftpuzzle.tv.ui.audio.musicTrackFor
+import com.shiftpuzzle.tv.ui.audio.stepGain
 import com.shiftpuzzle.tv.ui.audio.toCue
 import com.shiftpuzzle.tv.ui.game.BoardEvent
 import org.junit.Assert.assertEquals
@@ -31,7 +35,7 @@ class SoundTest {
     private class Recorder : SoundPlayer {
         val played = mutableListOf<SoundCue>()
         override fun play(cue: SoundCue) { played += cue }
-        override fun setMusic(playing: Boolean) = Unit
+        override fun setMusic(track: MusicTrack?) = Unit
         override fun release() = Unit
     }
 
@@ -50,15 +54,42 @@ class SoundTest {
 
     @Test
     fun musicNeedsTheSettingAndAVisibleApp() {
-        assertFalse(shouldPlayMusic(AppSettings(music = false), appVisible = true)) // off by default
-        assertTrue(shouldPlayMusic(AppSettings(music = true), appVisible = true))
-        assertFalse(shouldPlayMusic(AppSettings(music = true), appVisible = false))
+        val on = AppSettings(music = true)
+        assertNull("off by default", musicTrackFor(AppSettings(music = false), true, MusicScene.Menu))
+        assertNull(musicTrackFor(on, appVisible = false, scene = MusicScene.Game))
+        assertEquals(MusicTrack.Menu, musicTrackFor(on, true, MusicScene.Menu))
+    }
+
+    @Test
+    fun oneMusicSettingGovernsBothTracksAndTheSceneChoosesTheTrack() {
+        val on = AppSettings(music = true)
+        assertEquals(MusicTrack.Game, musicTrackFor(on, true, MusicScene.Game))
+        assertNull(musicTrackFor(on.copy(music = false), true, MusicScene.Game))
+    }
+
+    @Test
+    fun gameTrackIsLouderThanMenuTrack() {
+        assertTrue(MusicTrack.Game.level > MusicTrack.Menu.level)
+        assertEquals(1f, MusicTrack.Game.level, 0f)
+        assertTrue(MusicTrack.Menu.level in 0.6f..0.7f)
+        assertEquals(0.65f, gainTarget(MusicTrack.Menu, MusicTrack.Menu, 1f), 0f)
+        assertEquals(0f, gainTarget(MusicTrack.Game, MusicTrack.Menu, 1f), 0f)
+        assertEquals(0f, gainTarget(MusicTrack.Menu, null, 1f), 0f)
+    }
+
+    @Test
+    fun gainStepsTowardTheTargetWithoutOvershooting() {
+        assertEquals(0.1f, stepGain(0f, 1f, 0.1f), 1e-6f)
+        assertEquals(1f, stepGain(0.95f, 1f, 0.1f), 0f)
+        assertEquals(0.4f, stepGain(0.5f, 0.2f, 0.1f), 1e-6f)
+        assertEquals(0f, stepGain(0.05f, 0f, 0.1f), 0f)
+        assertEquals(0.3f, stepGain(0.3f, 0.3f, 0.1f), 0f)
     }
 
     @Test
     fun silentPlayerDoesNothing() {
         SilentSoundPlayer.play(SoundCue.Solved)
-        SilentSoundPlayer.setMusic(true)
+        SilentSoundPlayer.setMusic(MusicTrack.Game)
         SilentSoundPlayer.release()
     }
 }
@@ -67,7 +98,7 @@ class FocusFeedbackTest {
     private class Recorder : SoundPlayer {
         val played = mutableListOf<SoundCue>()
         override fun play(cue: SoundCue) { played += cue }
-        override fun setMusic(playing: Boolean) = Unit
+        override fun setMusic(track: MusicTrack?) = Unit
         override fun release() = Unit
     }
 

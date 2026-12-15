@@ -29,6 +29,7 @@ import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.model.GameMode
+import com.shiftpuzzle.tv.ui.audio.MusicScene
 import com.shiftpuzzle.tv.ui.chapter.CampaignCompleteScreen
 import com.shiftpuzzle.tv.ui.audio.rememberAudioOutputAvailable
 import com.shiftpuzzle.tv.ui.chapter.ChapterCard
@@ -95,6 +96,7 @@ fun ShiftApp(
     gameStore: GameStore = rememberGameStore(),
     progressStore: ProgressStore = rememberProgressStore(),
     settings: SettingsRepository,
+    onMusicScene: (MusicScene) -> Unit = {},
     today: () -> LocalDate = { LocalDate.now(ZoneOffset.UTC) },
 ) {
     val repository = remember(progressStore) { ProgressRepository(progressStore) }
@@ -103,6 +105,9 @@ fun ShiftApp(
     var screen: AppScreen by remember(repository) {
         mutableStateOf(if (settings.settings.value.welcomeSeen) AppScreen.Home() else AppScreen.Welcome)
     }
+    // The board, and the chapter card that opens it, play the game track; its pause sheet and dialogs stay on it.
+    val inGame = screen is AppScreen.Playing || screen is AppScreen.Chapter
+    LaunchedEffect(inGame) { onMusicScene(if (inGame) MusicScene.Game else MusicScene.Menu) }
     var missingLevel by remember { mutableStateOf<Int?>(null) }
     var guard by remember { mutableStateOf<StartGuard?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
