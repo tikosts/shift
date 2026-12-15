@@ -29,7 +29,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
 
     override fun play(cue: SoundCue) {
         val id = ids[cue] ?: return
-        runCatching { pool.play(id, EFFECT_VOLUME, EFFECT_VOLUME, 1, 0, 1f) }
+        runCatching { pool.play(id, volumeOf(cue), volumeOf(cue), 1, 0, 1f) }
     }
 
     override fun setMusic(scene: MusicScene?) {
@@ -85,6 +85,14 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
 
     private companion object {
         const val EFFECT_VOLUME = 0.8f
+
+        /** The tile effects (a slide, an undo, a blocked press) play quieter than the rest, which stay at [EFFECT_VOLUME]. */
+        const val TILE_EFFECT_VOLUME = 0.5f
+
+        fun volumeOf(cue: SoundCue): Float = when (cue) {
+            SoundCue.Slide, SoundCue.Undo, SoundCue.Blocked -> TILE_EFFECT_VOLUME
+            else -> EFFECT_VOLUME
+        }
         /** Scale applied to every [MusicScene.level]; 1 = the levels are the player volumes. */
         const val MUSIC_VOLUME = 1f
         const val TICK_MS = 40L
