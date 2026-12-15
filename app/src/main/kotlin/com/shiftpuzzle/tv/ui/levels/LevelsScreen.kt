@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import com.shiftpuzzle.tv.ui.audio.LocalSoundPlayer
+import com.shiftpuzzle.tv.ui.audio.SoundCue
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -132,6 +134,7 @@ fun LevelsScreen(
     var toast by remember { mutableStateOf(initialToast) }
     // Bumped on OK over a locked bonus so its node wobbles again each time.
     var wobble by remember { mutableIntStateOf(0) }
+    val sound = LocalSoundPlayer.current
     val requester = remember { FocusRequester() }
     LaunchedEffect(active) { if (active) requester.requestFocus() }
     LaunchedEffect(toast) {
@@ -166,6 +169,7 @@ fun LevelsScreen(
                                 onPlay(focused.number)
                             } else {
                                 wobble++
+                                sound.play(SoundCue.Blocked)
                                 toast = lockedToast(focused.number)
                             }
                         is PathItem.Bonus ->
@@ -173,6 +177,7 @@ fun LevelsScreen(
                                 onPlayBonus(focused.number)
                             } else {
                                 wobble++
+                                sound.play(SoundCue.Blocked)
                                 toast = bonusLockedToast(BonusConfig.of(focused.number))
                             }
                     }

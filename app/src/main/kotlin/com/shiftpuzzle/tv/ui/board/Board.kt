@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -193,6 +194,7 @@ fun ShiftBoard(
                         isEmpty = cell == board.emptyCell,
                         size = tileSize,
                         cornerScale = cornerScale,
+                        well = emptyWell(tint),
                         modifier = Modifier.cellOffset(cell, pitch),
                     )
                 }
@@ -243,14 +245,19 @@ private fun animatedCellOffset(cell: Cell, pitch: Dp, durationMs: Int, label: St
     return animateIntOffsetAsState(target, spec, label = label).value
 }
 
+/** The empty cell's well: a very dark shade of the board's own colour (the difficulty colour, gold on a bonus). */
+fun emptyWell(tint: Color): Color = lerp(tint, Color.Black, EMPTY_WELL_DARKNESS)
+
+private const val EMPTY_WELL_DARKNESS = 0.78f
+
 /** A slot under each cell; the empty cell is a near-black recessed well with a hairline. */
 @Composable
-private fun EmptySlot(isEmpty: Boolean, size: Dp, cornerScale: Float, modifier: Modifier) {
+private fun EmptySlot(isEmpty: Boolean, size: Dp, cornerScale: Float, well: Color, modifier: Modifier) {
     val shape = ShiftShapes.tile(size, cornerScale)
     Box(
         modifier
             .size(size)
-            .background(if (isEmpty) ShiftColors.EmptyWell else Color.Black.copy(alpha = 0.18f), shape)
+            .background(if (isEmpty) well else Color.Black.copy(alpha = 0.18f), shape)
             .then(
                 if (isEmpty) {
                     Modifier
