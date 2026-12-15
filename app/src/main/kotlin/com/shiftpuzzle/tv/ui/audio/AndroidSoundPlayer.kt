@@ -90,8 +90,9 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
         const val TICK_MS = 40L
 
         fun resourceOf(track: MusicTrack): Int = when (track) {
-            MusicTrack.Menu -> R.raw.music_loop
-            MusicTrack.Game -> R.raw.music_game
+            // Swapped on request: the livelier loop (music_game) is on the menus, the calm one (music_loop) in games.
+            MusicTrack.Menu -> R.raw.music_game
+            MusicTrack.Game -> R.raw.music_loop
         }
 
         fun resourceOf(cue: SoundCue): Int = when (cue) {
