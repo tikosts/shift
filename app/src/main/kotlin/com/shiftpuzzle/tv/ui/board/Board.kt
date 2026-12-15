@@ -60,6 +60,7 @@ import com.shiftpuzzle.tv.model.Direction
 import com.shiftpuzzle.tv.ui.game.BoardUiState
 import com.shiftpuzzle.tv.ui.game.InvalidPress
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
+import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftAlpha
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
@@ -90,6 +91,7 @@ fun GameBoard(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
     onFocusChange: (Boolean) -> Unit = {},
+    outline: Color? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     ShiftBoard(
@@ -100,6 +102,7 @@ fun GameBoard(
         invalid = state.invalid,
         solved = state.solved,
         layoutVersion = state.layoutVersion,
+        outline = outline,
         modifier = modifier
             .testTag(BoardTags.BOARD)
             .semantics { contentDescription = describeCell(state.board, state.selected) }
@@ -130,6 +133,8 @@ fun GameBoard(
     )
 }
 
+private val OUTLINE_WIDTH = 1.5.dp
+
 private val OkKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA)
 
 /**
@@ -152,7 +157,10 @@ fun ShiftBoard(
     layoutVersion: Int = 0,
     /** Share of the usual tile corner radius; the small display boards pass [ShiftShapes.SmallBoardCornerScale]. */
     cornerScale: Float = 1f,
+    /** A thin outline in this colour around the board frame (the Expert tier's accent); null for none. */
+    outline: Color? = null,
 ) {
+    val screen = LocalScreenColors.current
     val motion = LocalMotionSpec.current
     val grid = tileSize * Board.SIZE + gap * (Board.SIZE - 1)
     // Concentric corners: each outer shape's radius is the inner one's plus the space between them, so the
@@ -173,8 +181,9 @@ fun ShiftBoard(
                     }
                 }
                 .shadow(18.dp, frameShape, clip = false)
-                .background(ShiftColors.Surface, frameShape)
+                .background(screen.surface, frameShape)
                 .border(1.dp, Color.White.copy(alpha = 0.04f), frameShape)
+                .let { if (outline != null) it.border(OUTLINE_WIDTH, outline, frameShape) else it }
                 .padding(gap),
         ) {
             Box(Modifier.size(grid)) {
@@ -339,6 +348,7 @@ private fun NumberTile(
         }
     }
 
+    val ringGapColor = LocalScreenColors.current.surface
     val shape = ShiftShapes.tile(size, cornerScale)
     val radius = ShiftShapes.tileRadius(size, cornerScale)
     val lip = ShiftDimens.TileLip * (size / ShiftDimens.TileGameplay)
@@ -364,7 +374,7 @@ private fun NumberTile(
                     gap = ShiftDimens.InvalidRingGap,
                     width = ShiftDimens.InvalidRingWidth,
                     color = ShiftColors.Danger,
-                    gapColor = ShiftColors.Surface,
+                    gapColor = ringGapColor,
                     alpha = ring.value,
                 )
             }
@@ -397,6 +407,7 @@ private fun FocusCursor(cell: Cell, pitch: Dp, size: Dp, visible: Boolean, lifte
     val focusSpec: AnimationSpec<Dp> = if (motion.focusMs > 0) tween(motion.focusMs, easing = MotionSpec.EaseOut) else snap()
     val lift by animateDpAsState(if (lifted) motion.tileLift else 0.dp, focusSpec, label = "cursor-lift")
     val radius = ShiftShapes.cursorRadius(size)
+    val ringGapColor = LocalScreenColors.current.surface
     Box(
         Modifier
             .offset { offset }
@@ -408,7 +419,7 @@ private fun FocusCursor(cell: Cell, pitch: Dp, size: Dp, visible: Boolean, lifte
                     gap = ShiftDimens.CursorRingGap,
                     width = ShiftDimens.CursorRingWidth,
                     color = ShiftColors.Focus,
-                    gapColor = ShiftColors.Surface,
+                    gapColor = ringGapColor,
                     alpha = alpha,
                 )
             },

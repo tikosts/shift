@@ -45,6 +45,8 @@ import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
+import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
+import com.shiftpuzzle.tv.ui.theme.TierScreen
 import com.shiftpuzzle.tv.ui.theme.tierColor
 import kotlinx.coroutines.delay
 
@@ -110,7 +112,8 @@ fun LevelsScreen(
 
     val page = LevelsPath.page(level)
     val spec = LevelCatalog.level(level)!!
-    Box(modifier.fillMaxSize().testTag(LevelsTags.SCREEN)) {
+    // The screen wears the theme of the focused level's tier and crossfades when focus crosses into another tier.
+    TierScreen(level, modifier.testTag(LevelsTags.SCREEN)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -169,7 +172,7 @@ private fun Header(progress: PlayerProgress, page: Int) {
                     tier.label,
                     style = ShiftType.Caption.copy(color = if (on) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted),
                     modifier = Modifier
-                        .background(if (on) tierColor(tier) else ShiftColors.Raised, ShiftShapes.Pill)
+                        .background(if (on) tierColor(tier) else LocalScreenColors.current.raised, ShiftShapes.Pill)
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                 )
             }
@@ -186,7 +189,7 @@ private fun ChapterBanners(progress: PlayerProgress, page: Int) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .background(if (active) tierColor(tier) else ShiftColors.Surface, ShiftShapes.CardSmall)
+                    .background(if (active) tierColor(tier) else LocalScreenColors.current.surface, ShiftShapes.CardSmall)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
@@ -247,6 +250,7 @@ private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, selecte
     val unlocked = progress.isUnlocked(level)
     val record = progress.record(level)
     val tier = Tier.of(level)
+    val screen = LocalScreenColors.current
     val offset = if (zigzagUp) -ShiftDimens.LevelNodeZigzag else ShiftDimens.LevelNodeZigzag
     Column(
         modifier = Modifier
@@ -270,11 +274,11 @@ private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, selecte
                             gap = ShiftDimens.NodeRingGap,
                             width = ShiftDimens.NodeRingWidth,
                             color = ShiftColors.Focus,
-                            gapColor = ShiftColors.Background,
+                            gapColor = screen.background,
                         )
                     }
                 }
-                .background(if (unlocked) tierColor(tier) else ShiftColors.Surface, ShiftShapes.LevelNode),
+                .background(if (unlocked) tierColor(tier) else LocalScreenColors.current.surface, ShiftShapes.LevelNode),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -303,7 +307,7 @@ private fun Detail(level: Int, tier: Tier, progress: PlayerProgress, threeStarLi
         modifier = Modifier
             .fillMaxWidth()
             .testTag(LevelsTags.DETAIL)
-            .background(ShiftColors.Surface, ShiftShapes.Card)
+            .background(LocalScreenColors.current.surface, ShiftShapes.Card)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -311,7 +315,7 @@ private fun Detail(level: Int, tier: Tier, progress: PlayerProgress, threeStarLi
         Box(
             Modifier
                 .size(ShiftDimens.LevelDetailSquare)
-                .background(if (unlocked) tierColor(tier) else ShiftColors.Raised, ShiftShapes.IconTile),
+                .background(if (unlocked) tierColor(tier) else LocalScreenColors.current.raised, ShiftShapes.IconTile),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -330,7 +334,7 @@ private fun Detail(level: Int, tier: Tier, progress: PlayerProgress, threeStarLi
             if (unlocked) "OK · Play" else "Locked",
             style = ShiftType.ButtonSmall.copy(color = if (unlocked) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted),
             modifier = Modifier
-                .background(if (unlocked) ShiftColors.Focus else ShiftColors.Raised, ShiftShapes.Pill)
+                .background(if (unlocked) ShiftColors.Focus else LocalScreenColors.current.raised, ShiftShapes.Pill)
                 .padding(horizontal = 17.dp, vertical = 8.dp),
         )
     }

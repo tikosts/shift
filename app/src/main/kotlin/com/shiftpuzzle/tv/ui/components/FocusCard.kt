@@ -32,6 +32,7 @@ import com.shiftpuzzle.tv.model.Direction
 import com.shiftpuzzle.tv.ui.audio.rememberFocusFeedback
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
+import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import com.shiftpuzzle.tv.ui.theme.ShiftDimens
@@ -59,6 +60,7 @@ fun FocusCard(
     showRing: Boolean = true,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
+    val screenColors = LocalScreenColors.current
     val motion = LocalMotionSpec.current
     var focused by remember { mutableStateOf(false) }
     val feedback = rememberFocusFeedback()
@@ -86,7 +88,7 @@ fun FocusCard(
                         gap = ringGap,
                         width = ringWidth,
                         color = ShiftColors.Focus,
-                        gapColor = ShiftColors.Background,
+                        gapColor = screenColors.background,
                     )
                 }
             }

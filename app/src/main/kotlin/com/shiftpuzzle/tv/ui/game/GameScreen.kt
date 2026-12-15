@@ -70,6 +70,12 @@ import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
 import com.shiftpuzzle.tv.ui.theme.tierColor
+import com.shiftpuzzle.tv.ui.theme.TierScreen
+import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
+import com.shiftpuzzle.tv.ui.components.PipStyle
+import com.shiftpuzzle.tv.ui.components.DifficultyPips
+import com.shiftpuzzle.tv.model.Tier
+import androidx.compose.foundation.layout.BoxScope
 import kotlinx.coroutines.delay
 
 object GameTags {
@@ -193,12 +199,10 @@ fun GameScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ShiftColors.Background)
-            .testTag(GameTags.SCREEN),
-    ) {
+    // A campaign level wears its tier's theme; the Daily keeps the neutral look.
+    val campaignLevel = (mode as? GameMode.Campaign)?.level
+    val screenModifier = modifier.fillMaxSize().testTag(GameTags.SCREEN)
+    val body: @Composable BoxScope.() -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -209,6 +213,7 @@ fun GameScreen(
                 title = name,
                 chipLabel = vm.tier?.label ?: "Normal",
                 chipColor = accent,
+                tier = vm.tier,
                 moves = session.moveCount,
                 time = formatElapsed(elapsedMs),
                 timeNote = timeNote,
@@ -235,6 +240,7 @@ fun GameScreen(
                     onOk = game::ok,
                     focusRequester = requesters.getValue(GameFocus.Board),
                     onFocusChange = { if (it) focus = GameFocus.Board },
+                    outline = if (vm.tier == Tier.Expert) tierColor(Tier.Expert) else null,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -329,6 +335,11 @@ fun GameScreen(
             )
         }
     }
+    if (campaignLevel != null) {
+        TierScreen(campaignLevel, screenModifier, body)
+    } else {
+        Box(screenModifier.background(ShiftColors.Background), content = body)
+    }
 }
 
 @Composable
@@ -336,6 +347,7 @@ private fun TopBar(
     title: String,
     chipLabel: String,
     chipColor: Color,
+    tier: Tier?,
     moves: Int,
     time: String,
     timeNote: String?,
@@ -349,6 +361,7 @@ private fun TopBar(
                 .background(chipColor, ShiftShapes.Pill)
                 .padding(horizontal = 11.dp, vertical = 5.dp),
         )
+        if (tier != null) DifficultyPips(tier, PipStyle.TopBar)
         Spacer(Modifier.weight(1f))
         StatPill(label = "Moves", value = moves.toString(), tag = GameTags.MOVES)
         StatPill(label = "Time", value = time, note = timeNote, tag = GameTags.TIME)
@@ -363,7 +376,7 @@ private fun StatPill(label: String, value: String, tag: String, note: String? = 
             .semantics(mergeDescendants = true) {
                 contentDescription = "$label $value" + (note?.let { ", $it" } ?: "")
             }
-            .background(ShiftColors.Surface, ShiftShapes.Pill)
+            .background(LocalScreenColors.current.surface, ShiftShapes.Pill)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -380,7 +393,7 @@ private fun StarPaceCard(pace: StarPace, motion: MotionSpec) {
         modifier = Modifier
             .testTag(GameTags.PACE)
             .fillMaxWidth()
-            .background(ShiftColors.Surface, ShiftShapes.CardSmall)
+            .background(LocalScreenColors.current.surface, ShiftShapes.CardSmall)
             .padding(horizontal = ShiftDimens.GameCardPaddingHorizontal, vertical = ShiftDimens.GameCardPaddingVertical),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -448,7 +461,7 @@ private fun PaceBar(used: Float, onPace: Boolean, motion: MotionSpec) {
         Modifier
             .fillMaxWidth()
             .height(ShiftDimens.PaceBarHeight)
-            .background(ShiftColors.Raised, ShiftShapes.Pill),
+            .background(LocalScreenColors.current.raised, ShiftShapes.Pill),
     ) {
         Box(
             Modifier
@@ -465,7 +478,7 @@ private fun BestCard(bestText: String?, official: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ShiftColors.Surface, ShiftShapes.CardSmall)
+            .background(LocalScreenColors.current.surface, ShiftShapes.CardSmall)
             .padding(horizontal = ShiftDimens.GameCardPaddingHorizontal, vertical = ShiftDimens.GameCardPaddingVertical),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

@@ -39,6 +39,8 @@ import com.shiftpuzzle.tv.ui.audio.SoundCue
 import com.shiftpuzzle.tv.domain.StarRules
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.model.Tier
+import com.shiftpuzzle.tv.ui.components.DifficultyPips
+import com.shiftpuzzle.tv.ui.components.PipStyle
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
@@ -113,6 +115,8 @@ fun ChapterCard(level: Int, onDone: () -> Unit, onBack: () -> Unit, modifier: Mo
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val tier = Tier.of(level)
+            DifficultyPips(tier, PipStyle.Chapter, popNewest = level == tier.levels.first)
             Text(chapterKicker(level), style = ShiftType.CardTitleSmall.copy(color = ShiftColors.OnColor))
             Text(
                 "Level $level",

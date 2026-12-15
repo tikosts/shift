@@ -47,6 +47,9 @@ import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
 import com.shiftpuzzle.tv.ui.theme.tierColor
+import com.shiftpuzzle.tv.ui.components.PipStyle
+import com.shiftpuzzle.tv.ui.components.DifficultyPips
+import com.shiftpuzzle.tv.model.Tier
 
 object ResultsTags {
     const val SCREEN = "results-screen"
@@ -118,6 +121,8 @@ data class ResultsView(
     val limit: String,
     val limitNote: String,
     val advice: String,
+    /** The level's tier, for the difficulty line under the title; null for a Daily. */
+    val tier: Tier? = null,
 )
 
 /**
@@ -149,6 +154,7 @@ fun ResultsScreen(
         limit = "≤ ${result.threeStarLimit}",
         limitNote = "minimum ${result.initialDistance}",
         advice = resultAdvice(result),
+        tier = result.tier,
     )
     val next = remember { FocusRequester() }
     val replay = remember { FocusRequester() }
@@ -305,6 +311,7 @@ private fun ResultsFrame(
                     style = ShiftType.HeadingLarge.copy(color = ShiftColors.OnColor),
                     modifier = Modifier.testTag(ResultsTags.TITLE).semantics { heading() },
                 )
+                view.tier?.let { DifficultyPips(it, PipStyle.Results) }
                 StarRow(filled = view.stars, animate = true, modifier = Modifier.padding(vertical = 2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     ResultCard("Moves", view.moves, view.movesNote)

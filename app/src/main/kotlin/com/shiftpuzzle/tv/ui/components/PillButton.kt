@@ -43,6 +43,7 @@ import com.shiftpuzzle.tv.model.Direction
 import com.shiftpuzzle.tv.ui.audio.rememberFocusFeedback
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
+import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
 import com.shiftpuzzle.tv.ui.theme.ShiftAlpha
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftColors
@@ -120,13 +121,16 @@ fun PillButton(
     hint: String? = null,
     enabled: Boolean = true,
     centered: Boolean = false,
-    style: PillStyle = PillStyle.Default,
+    /** Null: the screen's own colours (the ink theme, or a tier theme on a themed screen). */
+    style: PillStyle? = null,
     focusRequester: FocusRequester? = null,
     onFocusChange: (Boolean) -> Unit = {},
     onDirection: (Direction) -> Boolean = { false },
     /** False when OK already plays its own cue (Undo), so the generic select sound doesn't double up. */
     selectSound: Boolean = true,
 ) {
+    val screen = LocalScreenColors.current
+    val style = remember(style, screen) { style ?: PillStyle.Default.copy(container = screen.raised, ringGap = screen.background) }
     val motion = LocalMotionSpec.current
     var focused by remember { mutableStateOf(false) }
     val feedback = rememberFocusFeedback()
