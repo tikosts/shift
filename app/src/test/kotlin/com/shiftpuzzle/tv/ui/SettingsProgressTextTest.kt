@@ -68,3 +68,14 @@ class SettingsProgressTextTest {
         assertEquals("56 moves", movesTotalText(56))
     }
 }
+
+class NoAudioNoteTest {
+    @org.junit.Test
+    fun `the no-audio note keeps the approved copy`() {
+        org.junit.Assert.assertEquals(
+            "No audio output detected. Sound settings are kept and apply when audio is available. " +
+                "Every sound has a visual equivalent.",
+            com.shiftpuzzle.tv.ui.audio.NO_AUDIO_NOTE,
+        )
+    }
+}

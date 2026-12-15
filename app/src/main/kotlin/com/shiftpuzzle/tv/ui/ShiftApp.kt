@@ -30,6 +30,7 @@ import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.model.GameMode
 import com.shiftpuzzle.tv.ui.chapter.CampaignCompleteScreen
+import com.shiftpuzzle.tv.ui.audio.rememberAudioOutputAvailable
 import com.shiftpuzzle.tv.ui.chapter.ChapterCard
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
 import com.shiftpuzzle.tv.ui.components.InfoDialog
@@ -206,6 +207,7 @@ fun ShiftApp(
                 }
                 is AppScreen.Settings -> SettingsScreen(
                     initialItem = current.item,
+                    audioAvailable = rememberAudioOutputAvailable(),
                     settings = currentSettings,
                     progress = progress,
                     hasUnfinishedGame = remember { savedGame() != null },

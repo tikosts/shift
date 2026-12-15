@@ -61,7 +61,7 @@ on a TV · **—** = not tested.
 |---|---|---|
 | Sound effects and music play | User | 2 |
 | Focus tick and menu-select cues (7501d56) | — not yet heard | — |
-| No-audio-output notice | not built | — |
+| No-audio-output notice on Settings | built (uncommitted at time of writing); never seen on a TV, detection not tried on real hardware | — |
 
 ### Performance
 

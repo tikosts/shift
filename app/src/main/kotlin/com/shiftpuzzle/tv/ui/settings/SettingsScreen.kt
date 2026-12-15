@@ -29,6 +29,7 @@ import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.domain.AppSettings
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.ui.audio.NO_AUDIO_NOTE
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
 import com.shiftpuzzle.tv.ui.components.FocusCard
 import com.shiftpuzzle.tv.ui.components.HintRow
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 object SettingsTags {
     const val SCREEN = "settings-screen"
     const val TOAST = "settings-toast"
+    const val NO_AUDIO = "settings-no-audio"
     fun card(item: SettingsItem) = "setting-${item.name}"
     fun value(item: SettingsItem) = "setting-value-${item.name}"
 }
@@ -106,6 +108,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialItem: SettingsItem = SettingsItem.SoundEffects,
+    audioAvailable: Boolean = true,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var resetDone by remember { mutableStateOf(false) }
@@ -159,6 +162,17 @@ fun SettingsScreen(
                     "Saved on this TV",
                     style = ShiftType.Body.copy(color = ShiftColors.OnBackgroundMuted),
                     modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+            if (!audioAvailable) {
+                Text(
+                    NO_AUDIO_NOTE,
+                    style = ShiftType.BodySmall.copy(color = ShiftColors.OnColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(SettingsTags.NO_AUDIO)
+                        .background(ShiftColors.Row2Sun, ShiftShapes.CardSmall)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ShiftDimens.CardGap)) {
