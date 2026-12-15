@@ -253,7 +253,7 @@ fun ShiftApp(
                     onBack = { screen = AppScreen.Levels(current.level) },
                 )
                 AppScreen.CampaignComplete -> CampaignCompleteScreen(
-                    progress = repository.progress.value,
+                    progress = progress,
                     onProgress = { screen = AppScreen.Progress },
                     onLevels = { screen = AppScreen.Levels(1) },
                     onHome = { screen = AppScreen.Home() },
