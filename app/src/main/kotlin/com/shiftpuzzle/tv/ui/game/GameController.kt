@@ -2,6 +2,7 @@ package com.shiftpuzzle.tv.ui.game
 
 import com.shiftpuzzle.tv.data.GameSaveSink
 import com.shiftpuzzle.tv.domain.BoardNavigation
+import com.shiftpuzzle.tv.domain.Countdown
 import com.shiftpuzzle.tv.domain.GameRules
 import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.domain.PlayClock
@@ -45,6 +46,8 @@ data class GameState(
     val welcomeBack: Boolean = false,
     /** Set the moment the puzzle is solved; the screen shows it after the solved animation. */
     val result: SolveResult? = null,
+    /** A gold bonus only: the countdown reached 0, the board is locked and the attempt is over. */
+    val timeUp: Boolean = false,
 )
 
 /**
@@ -57,6 +60,11 @@ data class GameState(
  * - Back pauses; Back on the pause sheet resumes; Back on a dialog is its safe action.
  * - After the solving move the board is locked and Back/pause are ignored.
  * - Restart at 0 moves needs no confirmation (a toast instead); on a solved board it does nothing.
+ *
+ * Gold bonus (v1.2): with a [limitMillis] the same clock is a countdown that starts when the controller is
+ * created (the board appears), pauses with every overlay and with the app in the background, and on reaching
+ * 0 locks the board for good ([GameState.timeUp]). A solving slide that was accepted always wins over the
+ * countdown. Restart resets the board and the countdown, and is never "already at start".
  */
 class GameController(
     initial: GameSession,
@@ -67,6 +75,8 @@ class GameController(
     selected: Cell = GameRules.initialSelection(initial.board),
     initialState: GameState = GameState(),
     private val saver: GameSaveSink = GameSaveSink.None,
+    /** Set for a gold bonus: the time allowed, in active milliseconds. Null for a campaign level or a Daily. */
+    private val limitMillis: Long? = null,
     /** Called once on the solving slide with the finished game and its play time; records progress. */
     private val onSolved: (GameSession, Long) -> SolveResult? = { _, _ -> null },
 ) {
@@ -77,6 +87,7 @@ class GameController(
 
     private var toastJob: Job? = null
     private var toastSeq = 0L
+    private var expiryJob: Job? = null
 
     /**
      * True once the player has acted on this game (first slide) or it was restored from a save. Until then
@@ -87,6 +98,11 @@ class GameController(
     init {
         // UNDISPATCHED: subscribe before any input can arrive; a SharedFlow drops events that have no subscriber.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { board.events.collect(::onBoardEvent) }
+        if (limitMillis != null && !initialState.clock.started) {
+            // The countdown starts when the board appears, not on the first move.
+            _state.update { it.copy(clock = it.clock.start(nanoTime())) }
+        }
+        armExpiry()
     }
 
     private val solved: Boolean get() = board.state.value.solved
@@ -95,24 +111,37 @@ class GameController(
     /** Elapsed active play time right now. */
     fun elapsedMillis(): Long = _state.value.clock.elapsedMillis(nanoTime())
 
-    // ---- Board input (ignored while an overlay is showing) ----
+    /** Milliseconds left on a gold bonus countdown; null for any other game. */
+    fun remainingMillis(): Long? = limitMillis?.let { Countdown.remainingMillis(it, elapsedMillis()) }
+
+    // ---- Board input (ignored while an overlay is showing or the time is up) ----
 
     fun navigate(direction: Direction): BoardNavigation =
         if (overlayShowing) BoardNavigation.Stay else board.navigate(direction)
 
     fun ok() {
-        if (!overlayShowing) board.ok()
+        if (acceptsInput()) board.ok()
     }
 
     fun undo() {
-        if (!overlayShowing) board.undo()
+        if (acceptsInput()) board.undo()
+    }
+
+    /** False while an overlay shows, after time-up, or when the countdown has run out but its timer hasn't fired yet. */
+    private fun acceptsInput(): Boolean {
+        if (overlayShowing || _state.value.timeUp) return false
+        if (limitMillis != null && !solved && elapsedMillis() >= limitMillis) {
+            expire() // a late timer must not let one more move in
+            return false
+        }
+        return true
     }
 
     // ---- Pause ----
 
     /** Opens the pause sheet (Back during play). No effect once solved. */
     fun pause() {
-        if (solved) return
+        if (solved || _state.value.timeUp) return
         if (_state.value.overlay == GameOverlay.None) setOverlay(GameOverlay.Pause)
     }
 
@@ -121,7 +150,7 @@ class GameController(
      * A restart confirmation is closed (nothing was lost); a notice stays until dismissed.
      */
     fun pauseAway() {
-        if (solved) return
+        if (solved || _state.value.timeUp) return
         if (_state.value.overlay != GameOverlay.CorruptSave) {
             _state.update { it.copy(welcomeBack = true) }
             setOverlay(GameOverlay.Pause) // also saves, with the exact play time
@@ -150,7 +179,9 @@ class GameController(
     fun requestRestart() {
         val fromPause = _state.value.overlay == GameOverlay.Pause
         when {
-            solved -> Unit // input is locked from the solving move until the results screen
+            solved || _state.value.timeUp -> Unit // input is locked from the solving move until the results screen
+            limitMillis != null && fromPause -> restartNow()
+            limitMillis != null -> setOverlay(GameOverlay.RestartConfirm) // the countdown resets too, so always ask
             board.state.value.session.moveCount == 0 -> showToast(ToastKind.AlreadyAtStart)
             fromPause -> restartNow()
             else -> setOverlay(GameOverlay.RestartConfirm)
@@ -169,7 +200,7 @@ class GameController(
 
     /** The remote's Back key. Always handled here so Back can never leave or discard the game. */
     fun back() {
-        if (solved) return
+        if (solved || _state.value.timeUp) return
         when (_state.value.overlay) {
             GameOverlay.None -> pause()
             GameOverlay.Pause -> resume()
@@ -182,7 +213,12 @@ class GameController(
 
     private fun restartNow() {
         board.restart()
-        _state.update { it.copy(clock = PlayClock(), overlay = GameOverlay.None, welcomeBack = false) }
+        _state.update {
+            // A bonus restarts its countdown from the full limit, running as the board reappears.
+            val clock = if (limitMillis != null) PlayClock().start(nanoTime()) else PlayClock()
+            it.copy(clock = clock, overlay = GameOverlay.None, welcomeBack = false)
+        }
+        armExpiry()
         if (touched) saveNow() // a restarted game replaces the saved one, so a relaunch doesn't bring old moves back
     }
 
@@ -194,6 +230,28 @@ class GameController(
             state.copy(overlay = overlay, clock = clock)
         }
         if (overlay == GameOverlay.Pause) saveNow() // exact play time at the moment of pausing
+        armExpiry()
+    }
+
+    /** (Re)schedules the moment the countdown reaches 0; nothing is scheduled while the clock is paused. */
+    private fun armExpiry() {
+        expiryJob?.cancel()
+        val limit = limitMillis ?: return
+        val state = _state.value
+        if (state.timeUp || solved || !state.clock.isRunning) return
+        val remaining = Countdown.remainingMillis(limit, elapsedMillis())
+        expiryJob = scope.launch {
+            delay(remaining)
+            expire()
+        }
+    }
+
+    /** The countdown hit 0: lock the board for good, unless the player already solved it. */
+    private fun expire() {
+        if (limitMillis == null || solved || _state.value.timeUp) return
+        expiryJob?.cancel()
+        board.dropPendingInput()
+        _state.update { it.copy(timeUp = true, clock = it.clock.stop(nanoTime()), overlay = GameOverlay.None) }
     }
 
     private fun onBoardEvent(event: BoardEvent) {
@@ -205,8 +263,11 @@ class GameController(
                 }
                 touched = true
                 if (event.solved) {
-                    saver.clear() // nothing unfinished is left to continue
-                    val result = onSolved(board.state.value.session, elapsedMillis())
+                    expiryJob?.cancel()
+                    if (limitMillis == null) saver.clear() // nothing unfinished is left to continue
+                    // An accepted solving slide counts even if the timer fired in between, but never past the limit.
+                    val elapsed = limitMillis?.let { minOf(elapsedMillis(), it) } ?: elapsedMillis()
+                    val result = onSolved(board.state.value.session, elapsed)
                     _state.update { it.copy(result = result) }
                 } else {
                     saveNow()
@@ -220,7 +281,7 @@ class GameController(
 
     /** Writes the current game (board, undo history, play time, highlight) if the player has acted on it. */
     private fun saveNow() {
-        if (!touched || solved) return
+        if (!touched || solved || limitMillis != null) return
         val board = board.state.value
         saver.save(
             SaveGame(

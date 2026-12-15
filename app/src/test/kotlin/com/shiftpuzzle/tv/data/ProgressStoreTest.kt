@@ -1,5 +1,6 @@
 package com.shiftpuzzle.tv.data
 
+import com.shiftpuzzle.tv.domain.BonusRecord
 import com.shiftpuzzle.tv.domain.DailyRecord
 import com.shiftpuzzle.tv.domain.LevelRecord
 import com.shiftpuzzle.tv.domain.PlayerProgress
@@ -49,7 +50,7 @@ class ProgressStoreTest {
         val good = ProgressCodec.encode(sample)
         assertBad("")
         assertBad("junk")
-        assertBad(good.replace("SHIFT-PROGRESS 2", "SHIFT-PROGRESS 3"))
+        assertBad(good.replace("SHIFT-PROGRESS 3", "SHIFT-PROGRESS 4"))
         assertBad(good.lines().filterNot { it.startsWith("totals") }.joinToString("\n"))
         assertBad(good + "totals 1 2 3 4\n")
         assertBad(good + "level 1 3 14 65000\n") // the same level twice
@@ -141,5 +142,56 @@ class ProgressStoreTest {
         assertEquals(DailyRecord(first.stars, 20, 60_000), stored.daily(date))
         assertEquals(1, stored.totals.dailySolves)
         assertEquals(1, stored.totals.solves)
+    }
+
+    // ---- gold bonus records (v1.2) ----
+
+    @Test
+    fun `bonus records round trip`() {
+        val withBonus = sample.copy(bonuses = mapOf(1 to BonusRecord(2, 42_000), 5 to BonusRecord(3, 61_250)))
+        assertEquals(withBonus, (ProgressCodec.decode(ProgressCodec.encode(withBonus)) as ProgressDecoded.Ok).progress)
+        assertTrue(ProgressCodec.encode(withBonus).startsWith("SHIFT-PROGRESS 3"))
+    }
+
+    @Test
+    fun `a version 2 save without bonus data loads with every bonus empty`() {
+        val v2 = "SHIFT-PROGRESS 2\ntotals 321 1234567 5 2\nlevel 1 3 14 65000\ndaily 2026-12-14 3 12 45000\n"
+        val decoded = (ProgressCodec.decode(v2) as ProgressDecoded.Ok).progress
+        assertTrue(decoded.bonuses.isEmpty())
+        assertEquals(0, decoded.goldStarTotal)
+        assertEquals(3, decoded.record(1)!!.bestStars)
+    }
+
+    @Test
+    fun `a version 1 save still loads with every bonus empty`() {
+        val v1 = "SHIFT-PROGRESS 1\ntotals 10 2000 1\nlevel 1 2 14 65000\n"
+        assertTrue((ProgressCodec.decode(v1) as ProgressDecoded.Ok).progress.bonuses.isEmpty())
+    }
+
+    @Test
+    fun `malformed bonus lines are rejected`() {
+        val head = "SHIFT-PROGRESS 3\ntotals 1 1 1 0\n"
+        assertBad(head + "bonus 0 2 1000\n")
+        assertBad(head + "bonus 6 2 1000\n")
+        assertBad(head + "bonus 1 0 1000\n")
+        assertBad(head + "bonus 1 4 1000\n")
+        assertBad(head + "bonus 1 2 -5\n")
+        assertBad(head + "bonus 1 2\n")
+        assertBad(head + "bonus 1 2 1000\nbonus 1 3 900\n")
+        assertBad("SHIFT-PROGRESS 2\ntotals 1 1 1 0\nbonus 1 2 1000\n") // bonus lines need version 3
+    }
+
+    @Test
+    fun `the repository records a bonus, writes it and reads it back, and reset clears it`() {
+        val store = FileProgressStore(file)
+        val repository = ProgressRepository(store, java.util.concurrent.Executors.newSingleThreadExecutor())
+        val result = repository.completeBonus(1, moves = 20, timeMillis = 28_000)
+        assertEquals(3, result.goldStars)
+        assertEquals(3, repository.progress.value.goldStarTotal)
+        repository.flush()
+        assertEquals(BonusRecord(3, 28_000), FileProgressStore(file).read().bonus(1))
+        repository.reset()
+        repository.flush()
+        assertTrue(FileProgressStore(file).read().bonuses.isEmpty())
     }
 }

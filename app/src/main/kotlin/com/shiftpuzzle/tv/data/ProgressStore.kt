@@ -1,5 +1,8 @@
 package com.shiftpuzzle.tv.data
 
+import com.shiftpuzzle.tv.domain.BonusConfig
+import com.shiftpuzzle.tv.domain.BonusRecord
+import com.shiftpuzzle.tv.domain.BonusResult
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.DailyRecord
 import com.shiftpuzzle.tv.domain.DailyResult
@@ -8,6 +11,7 @@ import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.Totals
 import com.shiftpuzzle.tv.domain.complete
+import com.shiftpuzzle.tv.domain.completeBonus
 import com.shiftpuzzle.tv.domain.completeDaily
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,16 +26,18 @@ import java.util.concurrent.TimeUnit
  * The on-disk text format of the campaign progress:
  *
  * ```
- * SHIFT-PROGRESS 2
+ * SHIFT-PROGRESS 3
  * totals 1234 567890 12 3    moves, active milliseconds, solves, Daily solves
  * level 1 3 14 65000         level, best stars, best moves, best milliseconds
  * daily 2026-12-14 3 12 45000   UTC date, stars, moves, milliseconds (the official result)
+ * bonus 1 2 42000          gold bonus number, best gold stars, best milliseconds
  * ```
- * Version 1 files (3-value totals, no daily lines) are still read. Strict, like [SaveCodec]: anything
+ * Version 1 files (3-value totals, no daily lines) and version 2 files (no bonus lines) are still read;
+ * bonuses then start empty. Strict, like [SaveCodec]: anything
  * unexpected makes the whole file [ProgressDecoded.Bad].
  */
 object ProgressCodec {
-    const val VERSION = 2
+    const val VERSION = 3
     private const val HEADER = "SHIFT-PROGRESS"
 
     fun encode(progress: PlayerProgress): String = buildString {
@@ -44,6 +50,9 @@ object ProgressCodec {
         progress.dailies.toSortedMap().forEach { (date, r) ->
             appendLine("daily $date ${r.stars} ${r.moves} ${r.timeMillis}")
         }
+        progress.bonuses.toSortedMap().forEach { (number, r) ->
+            appendLine("bonus $number ${r.bestGoldStars} ${r.bestTimeMillis}")
+        }
     }
 
     fun decode(text: String): ProgressDecoded {
@@ -51,11 +60,13 @@ object ProgressCodec {
         val version = when (lines.firstOrNull()) {
             "$HEADER 1" -> 1
             "$HEADER 2" -> 2
+            "$HEADER 3" -> 3
             else -> return bad("unknown header or version")
         }
         var totals: Totals? = null
         val levels = LinkedHashMap<Int, LevelRecord>()
         val dailies = LinkedHashMap<LocalDate, DailyRecord>()
+        val bonuses = LinkedHashMap<Int, BonusRecord>()
         for (line in lines.drop(1)) {
             val parts = line.split(' ')
             when (parts[0]) {
@@ -93,10 +104,20 @@ object ProgressCodec {
                     if (date in dailies || stars !in 1..3 || moves <= 0 || time < 0) return bad("bad daily record $date")
                     dailies[date] = DailyRecord(stars, moves, time)
                 }
+                "bonus" -> {
+                    if (version < 3 || parts.size != 4) return bad("bad bonus line")
+                    val number = parts[1].toIntOrNull()
+                    val stars = parts[2].toIntOrNull()
+                    val time = parts[3].toLongOrNull()
+                    if (number == null || stars == null || time == null) return bad("bad bonus values")
+                    if (number !in 1..BonusConfig.COUNT || number in bonuses) return bad("bad bonus number $number")
+                    if (stars !in 1..BonusConfig.MAX_GOLD_STARS_PER_BONUS || time < 0) return bad("bad record for bonus $number")
+                    bonuses[number] = BonusRecord(stars, time)
+                }
                 else -> return bad("unexpected line '${parts[0]}'")
             }
         }
-        return ProgressDecoded.Ok(PlayerProgress(levels, totals ?: return bad("missing totals"), dailies))
+        return ProgressDecoded.Ok(PlayerProgress(levels, totals ?: return bad("missing totals"), dailies, bonuses))
     }
 
     private fun bad(reason: String) = ProgressDecoded.Bad(reason)
@@ -175,6 +196,15 @@ class ProgressRepository(
             _progress.value = next
             executor.execute { runCatching { store.write(next) } }
         }
+        return result
+    }
+
+    /** Records a solved bonus and returns what to show. Gold stars and best time update independently. */
+    @Synchronized
+    fun completeBonus(number: Int, moves: Int, timeMillis: Long): BonusResult {
+        val (next, result) = _progress.value.completeBonus(number, moves, timeMillis)
+        _progress.value = next
+        executor.execute { runCatching { store.write(next) } }
         return result
     }
 

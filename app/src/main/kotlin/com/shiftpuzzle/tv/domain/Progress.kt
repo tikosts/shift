@@ -16,6 +16,17 @@ data class LevelRecord(val bestStars: Int, val bestMoves: Int, val bestTimeMilli
     }
 }
 
+/**
+ * What the player has achieved on one gold bonus (v1.2). Best gold stars and best time are independent
+ * records and may come from different attempts. Stars are 1..3; a bonus never solved has no record.
+ */
+data class BonusRecord(val bestGoldStars: Int, val bestTimeMillis: Long) {
+    init {
+        require(bestGoldStars in 1..BonusConfig.MAX_GOLD_STARS_PER_BONUS) { "Gold stars must be 1..3, was $bestGoldStars" }
+        require(bestTimeMillis >= 0) { "Time can't be negative" }
+    }
+}
+
 /** Running totals for the Progress screen: every official solve, campaign or Daily. */
 data class Totals(
     val moves: Long = 0,
@@ -39,7 +50,21 @@ data class PlayerProgress(
     val totals: Totals = Totals(),
     /** Official Daily results by UTC date. */
     val dailies: Map<LocalDate, DailyRecord> = emptyMap(),
+    /** Gold bonus records by bonus number 1..5 (v1.2). */
+    val bonuses: Map<Int, BonusRecord> = emptyMap(),
 ) {
+    fun bonus(number: Int): BonusRecord? = bonuses[number]
+
+    /** Bonus k opens when every level of its tier has been solved with any rating (derived, never stored). */
+    fun isBonusUnlocked(number: Int): Boolean {
+        val tier = BonusConfig.all.getOrNull(number - 1)?.after ?: return false
+        return solvedIn(tier) == tier.levels.count()
+    }
+
+    /** Gold stars earned across all bonuses, out of [BonusConfig.MAX_GOLD_STARS]. */
+    val goldStarTotal: Int get() = bonuses.values.sumOf { it.bestGoldStars }
+    val bonusesPlayed: Int get() = bonuses.size
+
     fun daily(date: LocalDate): DailyRecord? = dailies[date]
 
     /** Dailies solved in the month of [date]. */
@@ -83,6 +108,8 @@ data class LevelResult(
     val current: LevelRecord,
     /** True when this clear finished the whole campaign for the first time. */
     val campaignCompleted: Boolean,
+    /** The bonus (1..5) this clear unlocked: set only when it solved the tier's last open level for the first time. */
+    val unlockedBonus: Int? = null,
 ) : SolveResult {
     val firstClear: Boolean get() = previous == null
     val improvedStars: Boolean get() = previous != null && stars > previous.bestStars
@@ -128,8 +155,59 @@ fun PlayerProgress.complete(
         previous = previous,
         current = current,
         campaignCompleted = previous == null && next.campaignComplete,
+        unlockedBonus = BonusConfig.after(Tier.of(level)).number.takeIf {
+            previous == null && next.isBonusUnlocked(it)
+        },
     )
     return next to result
+}
+
+/** What the Bonus solved screen shows. [previous] is null on a first clear. */
+data class BonusResult(
+    val number: Int,
+    val moves: Int,
+    val timeMillis: Long,
+    val limitMillis: Long,
+    val goldStars: Int,
+    val previous: BonusRecord?,
+    /** The records after this result: the best of before and now, per value. */
+    val current: BonusRecord,
+    /** Gold stars across all bonuses after this result. */
+    val goldStarTotal: Int,
+) : SolveResult {
+    val firstClear: Boolean get() = previous == null
+    val improvedStars: Boolean get() = previous != null && goldStars > previous.bestGoldStars
+    val newBestTime: Boolean get() = previous != null && timeMillis < previous.bestTimeMillis
+    val hasNextChapter: Boolean get() = number < BonusConfig.COUNT
+}
+
+/**
+ * Applies a solved bonus. Pure: returns the new progress and the result to show. Time beyond the limit is
+ * not a solve (the attempt ended at 0:00), so it is rejected here.
+ */
+fun PlayerProgress.completeBonus(
+    number: Int,
+    moves: Int,
+    timeMillis: Long,
+): Pair<PlayerProgress, BonusResult> {
+    val spec = BonusConfig.of(number)
+    val stars = requireNotNull(GoldRules.stars(timeMillis, spec.limitMillis)) { "Bonus $number was not solved in time" }
+    val previous = bonuses[number]
+    val current = BonusRecord(
+        bestGoldStars = maxOf(stars, previous?.bestGoldStars ?: 0),
+        bestTimeMillis = minOf(timeMillis, previous?.bestTimeMillis ?: Long.MAX_VALUE),
+    )
+    val next = copy(bonuses = bonuses + (number to current))
+    return next to BonusResult(
+        number = number,
+        moves = moves,
+        timeMillis = timeMillis,
+        limitMillis = spec.limitMillis,
+        goldStars = stars,
+        previous = previous,
+        current = current,
+        goldStarTotal = next.goldStarTotal,
+    )
 }
 
 /**

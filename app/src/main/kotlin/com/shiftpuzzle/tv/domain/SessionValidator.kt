@@ -49,6 +49,7 @@ object SessionValidator {
                 val spec = DailyChallenge.forDate(mode.date) ?: return invalid("daily ${mode.date} unavailable")
                 if (spec.board != initial) return invalid("daily ${mode.date} board changed")
             }
+            is GameMode.Bonus -> return invalid("a gold bonus attempt is never saved")
         }
 
         val moves = ArrayList<Move>(saved.moves.size)

@@ -44,6 +44,9 @@ data class DailySpec(
 sealed interface GameMode {
     data class Campaign(val level: Int) : GameMode
     data class Daily(val date: LocalDate) : GameMode
+
+    /** A timed gold bonus level, 1..5 (v1.2). Never saved as an unfinished game. */
+    data class Bonus(val number: Int) : GameMode
 }
 
 /** One successful slide: the tile at [from] moved into the empty cell [to]. */

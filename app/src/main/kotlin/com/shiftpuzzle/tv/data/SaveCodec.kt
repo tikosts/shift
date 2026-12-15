@@ -37,6 +37,7 @@ object SaveCodec {
         val mode = when (val m = s.mode) {
             is GameMode.Campaign -> "campaign ${m.level}"
             is GameMode.Daily -> "daily ${m.date}"
+            is GameMode.Bonus -> throw IllegalArgumentException("A gold bonus attempt is never saved")
         }
         val moves = if (s.moves.isEmpty()) "-" else s.moves.joinToString(",") { "${it.first}>${it.second}" }
         return buildString {

@@ -16,6 +16,9 @@ import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.domain.StarRules
 import com.shiftpuzzle.tv.model.Board
 import com.shiftpuzzle.tv.model.GameMode
+import com.shiftpuzzle.tv.data.GameSaveSink
+import com.shiftpuzzle.tv.domain.BonusSpec
+import com.shiftpuzzle.tv.domain.BonusConfig
 import com.shiftpuzzle.tv.model.Tier
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
 
@@ -25,6 +28,8 @@ import com.shiftpuzzle.tv.ui.theme.MotionSpec
  * - a damaged save is dropped and the player is told once;
  * - a valid save for a different game is left untouched (nothing is written until the player acts).
  * Solving records the result in [progress] at once. One instance lives for one visit to the game screen.
+ * A gold bonus is different: it never reads or writes the saved game (so the unfinished campaign board is
+ * untouched) and always starts fresh with its countdown.
  */
 class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepository) : ViewModel() {
 
@@ -37,6 +42,9 @@ class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepo
 
     val starRules: StarRules = StarRules.Default
 
+    /** The gold bonus being played; null for a campaign level or a Daily. */
+    val bonus: BonusSpec? = (mode as? GameMode.Bonus)?.let { BonusConfig.of(it.number) }
+
     val game: GameController
 
     private val saver = GameSaver(store)
@@ -45,13 +53,14 @@ class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepo
         val startBoard: Board = when (mode) {
             is GameMode.Campaign -> checkNotNull(LevelCatalog.level(mode.level)) { "Unknown level ${mode.level}" }.board
             is GameMode.Daily -> checkNotNull(DailyChallenge.forDate(mode.date)) { "No Daily for ${mode.date}" }.board
+            is GameMode.Bonus -> BonusConfig.of(mode.number).board
         }
         val fresh = GameRules.start(mode, startBoard)
         var session = fresh
         var selected = GameRules.initialSelection(fresh.board)
         var state = GameState()
 
-        when (val read = store.read()) {
+        when (val read = if (bonus != null) StoreRead.None else store.read()) {
             StoreRead.None -> Unit
             is StoreRead.Corrupt -> {
                 store.clear() // dropped for good; the notice is shown once
@@ -81,7 +90,8 @@ class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepo
             slideMillis = { motion.tileSlideMs },
             selected = selected,
             initialState = state,
-            saver = saver,
+            saver = if (bonus != null) GameSaveSink.None else saver,
+            limitMillis = bonus?.limitMillis,
             onSolved = { solved, elapsed -> record(progress, solved.moveCount, elapsed, solved.initialDistance) },
         )
     }
@@ -89,6 +99,7 @@ class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepo
     private fun record(progress: ProgressRepository, moves: Int, elapsed: Long, distance: Int): SolveResult = when (mode) {
         is GameMode.Campaign -> progress.complete(mode.level, moves, elapsed, distance)
         is GameMode.Daily -> progress.completeDaily(mode.date, moves, elapsed, distance)
+        is GameMode.Bonus -> progress.completeBonus(mode.number, moves, elapsed)
     }
 
     /** The screen is gone: finish pending writes and release the saver's thread. */
@@ -101,4 +112,5 @@ class GameViewModel(val mode: GameMode, store: GameStore, progress: ProgressRepo
 fun GameMode.displayName(): String = when (this) {
     is GameMode.Campaign -> "Level $level"
     is GameMode.Daily -> "Daily #${DailyChallenge.number(date)}"
+    is GameMode.Bonus -> "Gold bonus $number"
 }

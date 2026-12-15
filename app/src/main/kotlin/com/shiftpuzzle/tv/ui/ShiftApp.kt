@@ -25,6 +25,7 @@ import com.shiftpuzzle.tv.data.ProgressStore
 import com.shiftpuzzle.tv.data.SettingsRepository
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.domain.BonusResult
 import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
@@ -292,6 +293,7 @@ fun ShiftApp(
                         onReplay = { screen = AppScreen.Playing(GameMode.Daily(result.date), current.attempt + 1) },
                         onBack = { screen = AppScreen.Daily },
                     )
+                    is BonusResult -> Unit // no entry point to a bonus until the UI milestone
                 }
             }
         }

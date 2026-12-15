@@ -197,6 +197,7 @@ fun GameScreen(
         is GameMode.Daily -> progressState.daily(mode.date)?.let {
             "${starGlyphs(it.stars)} ${moveCountText(it.moves)} · ${formatElapsed(it.timeMillis)}"
         }
+        is GameMode.Bonus -> null // the bonus screen arrives with the UI milestone
     }
 
     // A campaign level wears its tier's theme; the Daily keeps the neutral look.
