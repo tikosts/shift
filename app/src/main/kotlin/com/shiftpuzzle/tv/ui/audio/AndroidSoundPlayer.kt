@@ -84,7 +84,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
     }
 
     private companion object {
-        const val EFFECT_VOLUME = 0.49f
+        const val EFFECT_VOLUME = 0.8f
         /** Scale applied to every [MusicScene.level]; 1 = the levels are the player volumes. */
         const val MUSIC_VOLUME = 1f
         const val TICK_MS = 40L

@@ -70,9 +70,9 @@ class SoundTest {
     }
 
     @Test
-    fun levelsAre40ForMenu50ForGameAndAPauseSheetKeepsTheGameTrackAt28() {
+    fun levelsAre40ForMenu40ForGameAndAPauseSheetKeepsTheGameTrackAt28() {
         assertEquals(0.40f, MusicScene.Menu.level, 0f)
-        assertEquals(0.50f, MusicScene.Game.level, 0f)
+        assertEquals(0.40f, MusicScene.Game.level, 0f)
         assertEquals(MusicTrack.Game, MusicScene.GamePaused.track)
         assertEquals(0.28f, MusicScene.GamePaused.level, 0f)
         assertEquals(0.40f, gainTarget(MusicTrack.Menu, MusicScene.Menu, 1f), 0f)

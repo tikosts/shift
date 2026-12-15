@@ -12,7 +12,7 @@ enum class MusicTrack { Menu, Game }
  */
 enum class MusicScene(val track: MusicTrack, val level: Float) {
     Menu(MusicTrack.Menu, 0.40f),
-    Game(MusicTrack.Game, 0.50f),
+    Game(MusicTrack.Game, 0.40f),
     GamePaused(MusicTrack.Game, 0.28f),
 }
 
