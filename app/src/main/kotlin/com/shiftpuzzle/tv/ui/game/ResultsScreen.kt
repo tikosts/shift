@@ -365,6 +365,7 @@ private fun ResultsFrame(
                 ShiftBoard(
                     board = Board.Solved,
                     tint = ShiftColors.OnColor,
+                    wellTint = screen,
                     tileSize = ShiftDimens.ResultsBoardTile,
                     gap = 7.dp,
                     numberStyle = ShiftType.tileNumber(ShiftDimens.ResultsBoardTile),

@@ -134,6 +134,7 @@ fun DailyScreen(
                     ShiftBoard(
                         board = spec.board,
                         tint = ShiftColors.OnColor,
+                        wellTint = ShiftColors.Daily,
                         tileSize = ShiftDimens.DailyScreenBoardTile,
                         gap = 4.5.dp,
                         numberStyle = ShiftType.tileNumber(ShiftDimens.DailyScreenBoardTile),

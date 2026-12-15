@@ -160,6 +160,8 @@ fun ShiftBoard(
     cornerScale: Float = 1f,
     /** A thin outline in this colour around the board frame (the Expert tier's accent); null for none. */
     outline: Color? = null,
+    /** The colour the empty cell's well is a dark shade of; the display boards (ink tint) pass their card colour. */
+    wellTint: Color = tint,
 ) {
     val screen = LocalScreenColors.current
     val motion = LocalMotionSpec.current
@@ -194,7 +196,7 @@ fun ShiftBoard(
                         isEmpty = cell == board.emptyCell,
                         size = tileSize,
                         cornerScale = cornerScale,
-                        well = emptyWell(tint),
+                        well = emptyWell(wellTint),
                         modifier = Modifier.cellOffset(cell, pitch),
                     )
                 }

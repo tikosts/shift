@@ -382,6 +382,7 @@ private fun DailyHero(
                 ShiftBoard(
                     board = spec.board,
                     tint = ShiftColors.OnColor,
+                    wellTint = ShiftColors.Daily,
                     tileSize = ShiftDimens.DailyHeroBoardTile,
                     gap = 4.5.dp,
                     numberStyle = ShiftType.tileNumber(ShiftDimens.DailyHeroBoardTile),
