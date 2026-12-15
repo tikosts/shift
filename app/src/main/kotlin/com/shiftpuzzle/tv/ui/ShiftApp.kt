@@ -125,11 +125,15 @@ fun ShiftApp(
     }
     // The board, and the chapter card that opens it, play the game track; its pause sheet and dialogs stay on it.
     val inGame = screen is AppScreen.Playing || screen is AppScreen.Chapter || screen is AppScreen.BonusChapter
+    // A gold bonus (its chapter card and its board) has its own, brighter track.
+    val inBonus = screen is AppScreen.BonusChapter ||
+        (screen as? AppScreen.Playing)?.mode is GameMode.Bonus
     var gamePaused by remember { mutableStateOf(false) }
-    LaunchedEffect(inGame, gamePaused) {
+    LaunchedEffect(inGame, inBonus, gamePaused) {
         onMusicScene(
             when {
                 !inGame -> MusicScene.Menu
+                inBonus -> if (gamePaused) MusicScene.BonusPaused else MusicScene.Bonus
                 gamePaused -> MusicScene.GamePaused
                 else -> MusicScene.Game
             },

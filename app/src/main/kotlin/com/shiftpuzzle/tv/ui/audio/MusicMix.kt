@@ -2,8 +2,8 @@ package com.shiftpuzzle.tv.ui.audio
 
 import com.shiftpuzzle.tv.domain.AppSettings
 
-/** The two loops. One "Background music" setting governs both. */
-enum class MusicTrack { Menu, Game }
+/** The three loops (menus, campaign/Daily play, gold bonus play). One "Background music" setting governs all. */
+enum class MusicTrack { Menu, Game, Bonus }
 
 /**
  * What the player is doing, as far as music is concerned: which loop plays and how loud ([level] is the
@@ -14,6 +14,8 @@ enum class MusicScene(val track: MusicTrack, val level: Float) {
     Menu(MusicTrack.Menu, 0.40f),
     Game(MusicTrack.Game, 0.40f),
     GamePaused(MusicTrack.Game, 0.28f),
+    Bonus(MusicTrack.Bonus, 0.40f),
+    BonusPaused(MusicTrack.Bonus, 0.28f),
 }
 
 /** The scene to play, or null for silence: the setting must be on and the app on screen. */
@@ -38,7 +40,7 @@ const val DUCK_MS = 350
  * cuts at once (0); the same loop getting louder or quieter (pause sheet) is a short ease.
  */
 fun fadeMillis(from: MusicScene?, to: MusicScene?): Int = when {
-    from?.track == MusicTrack.Game && to?.track == MusicTrack.Menu -> 0
+    from != null && from.track != MusicTrack.Menu && to?.track == MusicTrack.Menu -> 0
     from != null && to != null && from.track == to.track -> DUCK_MS
     else -> CROSSFADE_MS
 }

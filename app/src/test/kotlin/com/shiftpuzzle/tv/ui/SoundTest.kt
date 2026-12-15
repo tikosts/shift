@@ -75,6 +75,8 @@ class SoundTest {
         assertEquals(0.40f, MusicScene.Game.level, 0f)
         assertEquals(MusicTrack.Game, MusicScene.GamePaused.track)
         assertEquals(0.28f, MusicScene.GamePaused.level, 0f)
+        assertEquals(MusicScene.Game.level, MusicScene.Bonus.level, 0f) // the bonus track plays at the game volume
+        assertEquals(MusicScene.GamePaused.level, MusicScene.BonusPaused.level, 0f)
         assertEquals(0.40f, gainTarget(MusicTrack.Menu, MusicScene.Menu, 1f), 0f)
         assertEquals(0.28f, gainTarget(MusicTrack.Game, MusicScene.GamePaused, 1f), 0f)
         assertEquals(0f, gainTarget(MusicTrack.Menu, MusicScene.GamePaused, 1f), 0f)
@@ -90,6 +92,10 @@ class SoundTest {
         assertEquals(1_200, fadeMillis(MusicScene.Game, null))
         assertEquals(350, fadeMillis(MusicScene.Game, MusicScene.GamePaused))
         assertEquals(350, fadeMillis(MusicScene.GamePaused, MusicScene.Game))
+        assertEquals(0, fadeMillis(MusicScene.Bonus, MusicScene.Menu))
+        assertEquals(0, fadeMillis(MusicScene.BonusPaused, MusicScene.Menu))
+        assertEquals(1_200, fadeMillis(MusicScene.Menu, MusicScene.Bonus))
+        assertEquals(350, fadeMillis(MusicScene.Bonus, MusicScene.BonusPaused))
     }
 
     @Test

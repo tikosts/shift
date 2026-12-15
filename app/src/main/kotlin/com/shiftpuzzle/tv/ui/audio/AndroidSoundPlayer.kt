@@ -9,7 +9,7 @@ import android.os.Looper
 import com.shiftpuzzle.tv.R
 
 /**
- * Plays effects with a [SoundPool] and the two music loops with [MediaPlayer]s, all from `res/raw`; changing
+ * Plays effects with a [SoundPool] and the three music loops with [MediaPlayer]s, all from `res/raw`; changing
  * track crossfades.
  * Audio problems (no output device, a failed decode) never reach the game: they are swallowed here.
  */
@@ -94,6 +94,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
             // Swapped on request: the livelier loop (music_game) is on the menus, the calm one (music_loop) in games.
             MusicTrack.Menu -> R.raw.music_game
             MusicTrack.Game -> R.raw.music_loop
+            MusicTrack.Bonus -> R.raw.music_bonus
         }
 
         fun resourceOf(cue: SoundCue): Int = when (cue) {
