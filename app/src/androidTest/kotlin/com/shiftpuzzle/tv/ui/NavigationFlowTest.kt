@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -133,6 +134,7 @@ class NavigationFlowTest {
     fun playingTheNextLevelFromHomeOpensIt() {
         show(solved(1))
         press(HomeTags.PRIMARY, ok)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
     }
@@ -155,6 +157,7 @@ class NavigationFlowTest {
         press(LevelsTags.PATH, ok)
         press(OverlayTags.CONFIRM_CANCEL, Key.DirectionRight)
         press(OverlayTags.CONFIRM_OK, ok)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Level 3").assertIsDisplayed()
         assertEquals(StoreRead.None, FileGameStore(gameFile).read())

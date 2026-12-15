@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
@@ -116,6 +117,7 @@ class ResultsFlowTest {
     fun nextLevelOpensTheNextLevelFresh() {
         solveLevelOneFromWelcomeBack()
         press(ResultsTags.NEXT, Key.DirectionCenter)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithTag(GameTags.MOVES).assertTextContains("0", substring = true)
@@ -128,6 +130,7 @@ class ResultsFlowTest {
         press(ResultsTags.NEXT, Key.DirectionRight)
         compose.onNodeWithTag(ResultsTags.REPLAY).assertIsFocused()
         press(ResultsTags.REPLAY, Key.DirectionCenter)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithText("Level 1").assertIsDisplayed()
         compose.onNodeWithTag(GameTags.MOVES).assertTextContains("0", substring = true)
         compose.onNodeWithTag(GameTags.TIME).assertTextContains("0:00", substring = true)
@@ -144,6 +147,7 @@ class ResultsFlowTest {
         compose.onNodeWithText("Play next level").assertIsDisplayed()
         compose.onNodeWithText("Level 2 · Beginner").assertIsDisplayed()
         press(HomeTags.PRIMARY, Key.DirectionCenter)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         assertNotNull(FileProgressStore(progressFile).read().record(1))

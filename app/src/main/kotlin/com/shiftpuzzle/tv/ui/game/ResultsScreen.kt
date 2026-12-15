@@ -128,6 +128,7 @@ fun ResultsScreen(
     onReplay: () -> Unit,
     onLevels: () -> Unit,
     modifier: Modifier = Modifier,
+    onCampaignComplete: () -> Unit = {},
 ) {
     BackHandler(onBack = onLevels)
     val previous = result.previous
@@ -147,14 +148,16 @@ fun ResultsScreen(
     val next = remember { FocusRequester() }
     val replay = remember { FocusRequester() }
     val levels = remember { FocusRequester() }
-    val hasNext = !result.isFinalLevel
+    // The forward button is Next level, or on the first clear of level 50 the way to the Campaign complete screen.
+    val finishesCampaign = result.isFinalLevel && result.campaignCompleted
+    val hasNext = !result.isFinalLevel || finishesCampaign
     LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
     ResultsFrame(view, modifier) { style ->
         if (hasNext) {
             PillButton(
-                label = "Next level",
+                label = if (finishesCampaign) "Continue" else "Next level",
                 icon = ShiftIcon.Play,
-                onClick = onNextLevel,
+                onClick = if (finishesCampaign) onCampaignComplete else onNextLevel,
                 style = style,
                 focusRequester = next,
                 onDirection = { direction ->

@@ -29,6 +29,8 @@ import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
 import com.shiftpuzzle.tv.model.GameMode
+import com.shiftpuzzle.tv.ui.chapter.CampaignCompleteScreen
+import com.shiftpuzzle.tv.ui.chapter.ChapterCard
 import com.shiftpuzzle.tv.ui.components.ConfirmDialog
 import com.shiftpuzzle.tv.ui.components.InfoDialog
 import com.shiftpuzzle.tv.ui.components.ToastPill
@@ -71,6 +73,10 @@ private sealed interface AppScreen {
     /** [attempt] changes on Replay so the puzzle starts from a fresh game. */
     data class Playing(val mode: GameMode, val attempt: Int = 0) : AppScreen
     data class Results(val result: SolveResult, val attempt: Int) : AppScreen
+
+    /** The chapter card shown before a fresh campaign level. */
+    data class Chapter(val level: Int, val attempt: Int = 0) : AppScreen
+    data object CampaignComplete : AppScreen
 }
 
 /** A pending "Start …?" because another game is unfinished (the design spec §7). */
@@ -118,6 +124,10 @@ fun ShiftApp(
         return ContinueInfo(save.session.mode, save.session.moves.size, save.elapsedMillis)
     }
 
+    /** The screen that opens [mode]: a chapter card before a fresh campaign level, the board otherwise. */
+    fun begin(mode: GameMode, attempt: Int = 0, resume: Boolean = false): AppScreen =
+        if (mode is GameMode.Campaign && !resume) AppScreen.Chapter(mode.level, attempt) else AppScreen.Playing(mode, attempt)
+
     /** Opens a puzzle, asking first if that would discard a different unfinished game. */
     fun start(mode: GameMode) {
         if (mode is GameMode.Campaign && LevelCatalog.level(mode.level) == null) {
@@ -128,7 +138,7 @@ fun ShiftApp(
         if (unfinished != null && unfinished.mode != mode) {
             guard = StartGuard(mode, unfinished)
         } else {
-            screen = AppScreen.Playing(mode)
+            screen = begin(mode, resume = unfinished?.mode == mode)
         }
     }
 
@@ -237,15 +247,27 @@ fun ShiftApp(
                     onSolved = { screen = AppScreen.Results(it, current.attempt) },
                     onExit = { screen = AppScreen.Home() },
                 )
+                is AppScreen.Chapter -> ChapterCard(
+                    level = current.level,
+                    onDone = { screen = AppScreen.Playing(GameMode.Campaign(current.level), current.attempt) },
+                    onBack = { screen = AppScreen.Levels(current.level) },
+                )
+                AppScreen.CampaignComplete -> CampaignCompleteScreen(
+                    progress = repository.progress.value,
+                    onProgress = { screen = AppScreen.Progress },
+                    onLevels = { screen = AppScreen.Levels(1) },
+                    onHome = { screen = AppScreen.Home() },
+                )
                 is AppScreen.Results -> when (val result = current.result) {
                     is LevelResult -> ResultsScreen(
                         result = result,
                         onNextLevel = {
                             val next = (result.level + 1).coerceAtMost(LevelCatalog.LEVEL_COUNT)
-                            screen = AppScreen.Playing(GameMode.Campaign(next))
+                            screen = begin(GameMode.Campaign(next))
                         },
-                        onReplay = { screen = AppScreen.Playing(GameMode.Campaign(result.level), current.attempt + 1) },
+                        onReplay = { screen = begin(GameMode.Campaign(result.level), current.attempt + 1) },
                         onLevels = { screen = AppScreen.Levels(result.level) },
+                        onCampaignComplete = { screen = AppScreen.CampaignComplete },
                     )
                     is DailyResult -> DailyResultsScreen(
                         result = result,
@@ -268,7 +290,7 @@ fun ShiftApp(
                 onConfirm = {
                     gameStore.clear()
                     guard = null
-                    screen = AppScreen.Playing(pending.mode)
+                    screen = begin(pending.mode)
                 },
             )
         }

@@ -82,6 +82,7 @@ class DailyFlowTest {
         compose.onNodeWithTag(DailyTags.STATUS).assertIsDisplayed()
         compose.onNodeWithTag(DailyTags.PLAY).assertIsFocused()
         press(DailyTags.PLAY, ok)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Daily #348").assertIsDisplayed()
         compose.onNodeWithText("Normal").assertIsDisplayed()
@@ -119,6 +120,7 @@ class DailyFlowTest {
 
         press(ResultsTags.HOME, Key.DirectionRight)
         press(ResultsTags.REPLAY, ok) // practice
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Daily #348").assertIsDisplayed()
         compose.onNodeWithText("Official ·", substring = true).assertIsDisplayed()
@@ -136,6 +138,7 @@ class DailyFlowTest {
         press(DailyTags.PLAY, Key.DirectionRight)
         compose.onNodeWithTag(DailyTags.REPLAY).assertIsFocused()
         press(DailyTags.REPLAY, ok)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
         assertEquals(record, FileProgressStore(progressFile).read().daily(today)) // untouched
     }
@@ -151,6 +154,7 @@ class DailyFlowTest {
         compose.onNodeWithTag(HomeTags.SCREEN).assertIsDisplayed()
         press(HomeTags.DAILY, Key.DirectionRight)
         press(HomeTags.PRIMARY, ok) // Start game still works
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(GameTags.SCREEN)).fetchSemanticsNodes().isNotEmpty() } // past the chapter card
         compose.onNodeWithTag(GameTags.SCREEN).assertIsDisplayed()
     }
 
