@@ -25,6 +25,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
     private val handler = Handler(Looper.getMainLooper())
     private var active: MusicTrack? = null
     private var fading = false
+    private var stepFraction = 1f
 
     override fun play(cue: SoundCue) {
         val id = ids[cue] ?: return
@@ -33,12 +34,13 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
 
     override fun setMusic(track: MusicTrack?) {
         if (track == active) return
+        val smooth = crossfades(active, track)
         active = track
         track?.let(::prepare)
-        if (!fading) {
-            fading = true
-            handler.post(fadeStep)
-        }
+        handler.removeCallbacks(fadeStep)
+        stepFraction = if (smooth) TICK_MS / FADE_MS else 1f // 1 = reach the target in a single step
+        fading = true
+        fadeStep.run()
     }
 
     /** Creates the loop for [track] on first use, silent until the fade raises it. */
@@ -60,7 +62,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
             var moving = false
             for ((track, player) in players) {
                 val now = gains[track] ?: 0f
-                val next = stepGain(now, gainTarget(track, active, MUSIC_VOLUME), MUSIC_VOLUME * TICK_MS / FADE_MS)
+                val next = stepGain(now, gainTarget(track, active, MUSIC_VOLUME), MUSIC_VOLUME * stepFraction)
                 gains[track] = next
                 runCatching {
                     if (next > 0f && !player.isPlaying) player.start()

@@ -36,3 +36,9 @@ fun stepGain(current: Float, target: Float, maxStep: Float): Float = when {
 /** Each track's volume target given the wanted [active] one: the active track at its level, the rest at zero. */
 fun gainTarget(track: MusicTrack, active: MusicTrack?, masterVolume: Float): Float =
     if (track == active) track.level * masterVolume else 0f
+
+/**
+ * Whether a change of track crossfades. Going into a game eases in; coming back out to the menu cuts at once
+ * (the player's decision), so leaving a board never keeps its livelier loop running under the menu.
+ */
+fun crossfades(from: MusicTrack?, to: MusicTrack?): Boolean = !(from == MusicTrack.Game && to == MusicTrack.Menu)

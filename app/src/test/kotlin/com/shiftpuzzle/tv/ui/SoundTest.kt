@@ -9,6 +9,7 @@ import com.shiftpuzzle.tv.ui.audio.SoundCue
 import com.shiftpuzzle.tv.ui.audio.SoundPlayer
 import com.shiftpuzzle.tv.ui.audio.MusicScene
 import com.shiftpuzzle.tv.ui.audio.MusicTrack
+import com.shiftpuzzle.tv.ui.audio.crossfades
 import com.shiftpuzzle.tv.ui.audio.gainTarget
 import com.shiftpuzzle.tv.ui.audio.musicTrackFor
 import com.shiftpuzzle.tv.ui.audio.stepGain
@@ -75,6 +76,14 @@ class SoundTest {
         assertEquals(0.65f, gainTarget(MusicTrack.Menu, MusicTrack.Menu, 1f), 0f)
         assertEquals(0f, gainTarget(MusicTrack.Game, MusicTrack.Menu, 1f), 0f)
         assertEquals(0f, gainTarget(MusicTrack.Menu, null, 1f), 0f)
+    }
+
+    @Test
+    fun onlyLeavingTheGameCutsInstantly() {
+        assertFalse(crossfades(MusicTrack.Game, MusicTrack.Menu))
+        assertTrue(crossfades(MusicTrack.Menu, MusicTrack.Game))
+        assertTrue(crossfades(null, MusicTrack.Menu))
+        assertTrue(crossfades(MusicTrack.Game, null))
     }
 
     @Test
