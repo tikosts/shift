@@ -15,8 +15,50 @@ object PuzzleGenerator {
 
     fun generate(seed: Long, depth: Int): Board {
         require(depth >= 1) { "Shuffle depth must be at least 1, was $depth" }
-        return shuffle(seed, depth).last()
+        return shuffleToLast(seed, depth)
     }
+
+    /**
+     * Same walk as [shuffle] (identical random draws, so identical boards) but on a bare array with no
+     * per-move allocation: the campaign catalog runs this thousands of times and must stay fast on slow TVs.
+     * [PuzzleGeneratorTest] checks it against [shuffle].
+     */
+    private fun shuffleToLast(seed: Long, depth: Int): Board {
+        val random = ShiftRandom(seed)
+        val cells = IntArray(Board.CELLS) { if (it == Board.CELLS - 1) Board.EMPTY else it + 1 }
+        val adjacent = IntArray(DIRECTIONS)
+        val choices = IntArray(DIRECTIONS)
+        var empty = Board.CELLS - 1
+        var previousEmpty = -1
+        var step = 0
+        while (step < depth || isSolved(cells)) {
+            val row = empty / Board.SIZE
+            val column = empty % Board.SIZE
+            var count = 0
+            // Same order as PuzzleEngine.neighbours: Up, Down, Left, Right.
+            if (row > 0) adjacent[count++] = empty - Board.SIZE
+            if (row < Board.SIZE - 1) adjacent[count++] = empty + Board.SIZE
+            if (column > 0) adjacent[count++] = empty - 1
+            if (column < Board.SIZE - 1) adjacent[count++] = empty + 1
+            var allowed = 0
+            for (i in 0 until count) if (adjacent[i] != previousEmpty) choices[allowed++] = adjacent[i]
+            val tile = if (allowed > 0) choices[random.nextInt(allowed)] else adjacent[random.nextInt(count)]
+            cells[empty] = cells[tile]
+            cells[tile] = Board.EMPTY
+            previousEmpty = empty
+            empty = tile
+            step++
+        }
+        return Board.of(cells.toList())
+    }
+
+    private fun isSolved(cells: IntArray): Boolean {
+        if (cells[Board.CELLS - 1] != Board.EMPTY) return false
+        for (i in 0 until Board.CELLS - 1) if (cells[i] != i + 1) return false
+        return true
+    }
+
+    private const val DIRECTIONS = 4
 
     /** A generated board with the seed that produced it and its Manhattan distance D. */
     data class Generated(val seed: Long, val board: Board, val distance: Int)

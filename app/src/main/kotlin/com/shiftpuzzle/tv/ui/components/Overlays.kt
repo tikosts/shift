@@ -1,5 +1,6 @@
 package com.shiftpuzzle.tv.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +121,7 @@ fun PauseSheet(
 
 /**
  * A light confirmation dialog with a safe action ([cancelLabel], focused first) and a [confirmLabel].
- * Left/Right switch between the two; Up/Down do nothing. Back is handled by the caller as the safe action.
+ * Left/Right switch between the two; Up/Down do nothing. Back is the safe action ([onCancel]).
  */
 @Composable
 fun ConfirmDialog(
@@ -135,6 +136,7 @@ fun ConfirmDialog(
     val cancel = remember { FocusRequester() }
     val confirm = remember { FocusRequester() }
     LaunchedEffect(Unit) { cancel.requestFocus() }
+    BackHandler(onBack = onCancel)
     Scrim(modifier) {
         Column(
             modifier = Modifier
@@ -191,6 +193,7 @@ fun InfoDialog(
 ) {
     val button = remember { FocusRequester() }
     LaunchedEffect(Unit) { button.requestFocus() }
+    BackHandler(onBack = onDismiss)
     Scrim(modifier) {
         Column(
             modifier = Modifier

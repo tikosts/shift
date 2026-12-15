@@ -19,6 +19,19 @@ class PuzzleGeneratorTest {
     }
 
     @Test
+    fun `generate matches the last board of the reference shuffle`() {
+        for (depth in listOf(1, 2, 8, 15, 40, 90)) {
+            seeds.forEach { seed ->
+                assertEquals(
+                    "seed $seed depth $depth",
+                    PuzzleGenerator.shuffle(seed, depth).last(),
+                    PuzzleGenerator.generate(seed, depth),
+                )
+            }
+        }
+    }
+
+    @Test
     fun `different seeds give different boards`() {
         val boards = seeds.map { PuzzleGenerator.generate(it, 40) }.toSet()
         assertTrue("only ${boards.size} distinct of ${seeds.size}", boards.size > seeds.size * 95 / 100)

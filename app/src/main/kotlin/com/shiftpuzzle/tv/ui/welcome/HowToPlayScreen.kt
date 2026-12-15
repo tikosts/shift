@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,11 +75,15 @@ fun HowToPlayScreen(onStart: () -> Unit, onBack: () -> Unit, modifier: Modifier 
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
         Text("How to play", style = ShiftType.Heading, modifier = Modifier.semantics { heading() })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max), // equal-height cards, like the prototype
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
             HowToSteps.forEachIndexed { index, (title, text, color) ->
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .background(color, ShiftShapes.CardLarge)
                         .padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
