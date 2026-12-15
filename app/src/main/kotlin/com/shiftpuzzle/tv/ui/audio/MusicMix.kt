@@ -12,8 +12,8 @@ enum class MusicTrack { Menu, Game }
  */
 enum class MusicScene(val track: MusicTrack, val level: Float) {
     Menu(MusicTrack.Menu, 0.40f),
-    Game(MusicTrack.Game, 0.65f),
-    GamePaused(MusicTrack.Game, 0.40f),
+    Game(MusicTrack.Game, 0.50f),
+    GamePaused(MusicTrack.Game, 0.28f),
 }
 
 /** The scene to play, or null for silence: the setting must be on and the app on screen. */
