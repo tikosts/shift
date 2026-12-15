@@ -71,9 +71,9 @@ class SoundTest {
     @Test
     fun gameTrackIsLouderThanMenuTrack() {
         assertTrue(MusicTrack.Game.level > MusicTrack.Menu.level)
-        assertEquals(1f, MusicTrack.Game.level, 0f)
-        assertTrue(MusicTrack.Menu.level in 0.6f..0.7f)
-        assertEquals(0.65f, gainTarget(MusicTrack.Menu, MusicTrack.Menu, 1f), 0f)
+        assertEquals(0.65f, MusicTrack.Game.level, 0f)
+        assertEquals(0.40f, MusicTrack.Menu.level, 0f)
+        assertEquals(0.40f, gainTarget(MusicTrack.Menu, MusicTrack.Menu, 1f), 0f)
         assertEquals(0f, gainTarget(MusicTrack.Game, MusicTrack.Menu, 1f), 0f)
         assertEquals(0f, gainTarget(MusicTrack.Menu, null, 1f), 0f)
     }

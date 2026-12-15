@@ -4,14 +4,14 @@ import com.shiftpuzzle.tv.domain.AppSettings
 
 /** Which background track is wanted. One "Background music" setting governs both. */
 enum class MusicTrack(
-    /** Share of the full music level this track plays at, so entering a game is felt as a lift. */
+    /** Player volume (0..1) this track plays at, so entering a game is felt as a lift. */
     val level: Float,
 ) {
     /** Calm loop for the home, levels and settings screens, results and the like. */
-    Menu(0.65f),
+    Menu(0.40f),
 
     /** Livelier loop for the board, including its pause sheet and dialogs (no change of track there). */
-    Game(1.0f),
+    Game(0.65f),
 }
 
 /** What the player is doing, as far as music is concerned. */

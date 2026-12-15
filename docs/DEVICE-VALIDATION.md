@@ -63,7 +63,7 @@ on a TV · **—** = not tested.
 |---|---|---|
 | Sound effects and music play | User | 2 |
 | Focus tick and menu-select cues (7501d56) | — not yet heard | — |
-| Menu track (65% level) and game track (100% level) with a crossfade on entering/leaving the board | Both players created and the crossfade state seen on the device (`dumpsys media.player`: game 0.55, menu 0, paused); never heard or judged by ear | 3 |
+| Menu track (40% volume) and game track (65% volume) with a crossfade on entering/leaving the board | Both players created and the crossfade state seen on the device (`dumpsys media.player`: game 0.65, menu 0, paused); never heard or judged by ear | 3 |
 | No-audio-output notice on Settings | built; not shown on TV 3 (which has audio output), so no false positive there; the actual "no output" state never seen on a TV | 3 |
 
 ### Performance

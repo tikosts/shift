@@ -85,8 +85,8 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
 
     private companion object {
         const val EFFECT_VOLUME = 0.8f
-        /** Full music level; the menu track plays at [MusicTrack.Menu] share of it (about the old 0.35). */
-        const val MUSIC_VOLUME = 0.55f
+        /** Scale applied to each track's own [MusicTrack.level]; 1 = the levels are the player volumes. */
+        const val MUSIC_VOLUME = 1f
         const val FADE_MS = 1_200f
         const val TICK_MS = 40L
 
