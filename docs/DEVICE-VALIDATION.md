@@ -3,7 +3,7 @@
 The project testing policy and the product spec §11/§13 require a real TV with its standard remote before release. This file
 records what has and has not been checked. **Do not tick an item unless someone actually did it on a TV.**
 
-Status as of 2026-12-15: **partial**. Two real TVs have run the app; there is no complete, item-by-item
+Status as of 2026-12-15: **partial**. Three real TVs have run the app; there is no complete, item-by-item
 remote/focus pass recorded, and several items below are untested.
 
 ## Devices
@@ -12,6 +12,7 @@ remote/focus pass recorded, and several items below are untested.
 |---|---|---|---|---|
 | 1 | Sony BRAVIA 4K UR3 | 10 | adb over Wi-Fi | M3 board/focus (user-confirmed), M5 process-kill restore and corrupt-save dialog, M6 results (instrumented tests + screenshot) |
 | 2 | "Smart TV Pro" (G09_4K_GB, TCL-based Google TV), 3840×2160 panel, 1080p UI | 12 | adb over Wi-Fi | Screenshot pass of every screen except campaign-complete; slow-device ANR and dialog-Back bugs found and fixed (73175ba); sound effects and music confirmed by the user |
+| 3 | Xiaomi MiTV-MOOQ0, 1920×1080 at 320 dpi | 10 | adb over Wi-Fi | 720p rendering check (screenshots), Reduced-motion toggle |
 
 An emulator (Medium_Phone_API_37.0) was used during M7–M10. It is not evidence of TV compatibility.
 
@@ -31,7 +32,8 @@ on a TV · **—** = not tested.
 | Daily screen, Start-Daily guard dialog | Seen; right panel empty by decision (calendar/streak cut) | 2 |
 | Results (1 and 3 stars), chapter card | Seen | 2 |
 | Campaign complete | — (deferred by user) | — |
-| 720p rendering | — | — |
+| 720p rendering (Welcome, How to play, Home, Game, Pause, Leave dialog, Settings; display set to 1280×720 via `wm size`, then reset) | Seen, no clipping, focus rings intact | 3 |
+| Reduced-motion toggle flips On/Off in Settings | Seen; slide animation under reduced motion not judged | 3 |
 
 ### Remote and focus
 
@@ -61,7 +63,7 @@ on a TV · **—** = not tested.
 |---|---|---|
 | Sound effects and music play | User | 2 |
 | Focus tick and menu-select cues (7501d56) | — not yet heard | — |
-| No-audio-output notice on Settings | built (uncommitted at time of writing); never seen on a TV, detection not tried on real hardware | — |
+| No-audio-output notice on Settings | built; not shown on TV 3 (which has audio output), so no false positive there; the actual "no output" state never seen on a TV | 3 |
 
 ### Performance
 
@@ -78,6 +80,10 @@ on a TV · **—** = not tested.
 | `./gradlew lintDebug` | 0 errors, 1 warning (unused `tagline` string) |
 | `./gradlew assembleRelease` | builds an unsigned APK; not installed or run on a TV |
 | `./gradlew connectedDebugAndroidTest` | last run during M10 on the emulator; not run since, and not run on a TV with the latest changes |
+
+## Known small issues
+
+- The "Leave this game?" dialog says the board, moves and time are saved even at 0 moves, when nothing has been saved yet (seen on TV 3).
 
 ## Before release
 
