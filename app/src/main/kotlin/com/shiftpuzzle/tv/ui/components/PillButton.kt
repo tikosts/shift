@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.ui.audio.rememberFocusFeedback
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
 import com.shiftpuzzle.tv.ui.theme.ShiftAlpha
@@ -126,9 +127,12 @@ fun PillButton(
     focusRequester: FocusRequester? = null,
     onFocusChange: (Boolean) -> Unit = {},
     onDirection: (Direction) -> Boolean = { false },
+    /** False when OK already plays its own cue (Undo), so the generic select sound doesn't double up. */
+    selectSound: Boolean = true,
 ) {
     val motion = LocalMotionSpec.current
     var focused by remember { mutableStateOf(false) }
+    val feedback = rememberFocusFeedback()
     val spec: AnimationSpec<Float> = if (motion.focusMs > 0) tween(motion.focusMs, easing = MotionSpec.EaseOut) else snap()
     val scale by animateFloatAsState(if (focused) ShiftDimens.PILL_FOCUS_SCALE else 1f, spec, label = "pill-scale")
     val lift by animateDpAsState(
@@ -173,6 +177,7 @@ fun PillButton(
             .background(container, ShiftShapes.Pill)
             .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
             .onFocusChanged {
+                if (it.isFocused && !focused) feedback.focusGained()
                 focused = it.isFocused
                 onFocusChange(it.isFocused)
             }
@@ -187,7 +192,10 @@ fun PillButton(
                 when {
                     direction != null -> event.type == KeyEventType.KeyDown && onDirection(direction)
                     event.key in OkKeys -> {
-                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onClick()
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            if (selectSound && enabled) feedback.selected()
+                            onClick()
+                        }
                         true
                     }
                     else -> false

@@ -62,3 +62,46 @@ class SoundTest {
         SilentSoundPlayer.release()
     }
 }
+
+class FocusFeedbackTest {
+    private class Recorder : SoundPlayer {
+        val played = mutableListOf<SoundCue>()
+        override fun play(cue: SoundCue) { played += cue }
+        override fun setMusic(playing: Boolean) = Unit
+        override fun release() = Unit
+    }
+
+    @Test
+    fun gateSeesOnlyFocusRightAfterADirectionKey() {
+        var now = 1_000L
+        val gate = com.shiftpuzzle.tv.ui.audio.FocusSoundGate { now }
+        assertFalse("no key yet", gate.isDirectionDriven())
+        gate.noteDirectionKey()
+        now += 100
+        assertTrue(gate.isDirectionDriven())
+        now += 500
+        assertFalse("focus long after the key was set by code", gate.isDirectionDriven())
+    }
+
+    @Test
+    fun tickPlaysOnlyForDirectionDrivenFocusAndSelectAlwaysPlays() {
+        var now = 0L
+        val gate = com.shiftpuzzle.tv.ui.audio.FocusSoundGate { now }
+        val player = Recorder()
+        val feedback = com.shiftpuzzle.tv.ui.audio.FocusFeedback(player, gate)
+        feedback.focusGained() // screen asked for its first focus
+        gate.noteDirectionKey()
+        feedback.focusGained() // D-pad moved focus
+        feedback.selected()
+        assertEquals(listOf(SoundCue.Tick, SoundCue.Select), player.played)
+    }
+
+    @Test
+    fun everyCueHasASoundFile() {
+        val raw = java.io.File("src/main/res/raw")
+        val names = raw.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
+        listOf("sfx_slide", "sfx_blocked", "sfx_undo", "sfx_solved", "sfx_three_stars", "sfx_chapter", "sfx_tick", "sfx_select")
+            .forEach { assertTrue("missing $it", it in names) }
+        assertEquals(8, SoundCue.entries.size)
+    }
+}

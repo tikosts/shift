@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.shiftpuzzle.tv.model.Direction
+import com.shiftpuzzle.tv.ui.audio.rememberFocusFeedback
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
 import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
 import com.shiftpuzzle.tv.ui.theme.MotionSpec
@@ -49,6 +50,8 @@ fun FocusCard(
     focusRequester: FocusRequester? = null,
     onFocusChange: (Boolean) -> Unit = {},
     onDirection: (Direction) -> Boolean = { false },
+    /** False when OK already plays its own cue (Undo), so the generic select sound doesn't double up. */
+    selectSound: Boolean = true,
     ringGap: Dp = ShiftDimens.HubRingGap,
     ringWidth: Dp = ShiftDimens.HubRingWidth,
     focusScale: Float = 1f,
@@ -58,6 +61,7 @@ fun FocusCard(
 ) {
     val motion = LocalMotionSpec.current
     var focused by remember { mutableStateOf(false) }
+    val feedback = rememberFocusFeedback()
     val scale by animateFloatAsState(
         if (focused) focusScale else 1f,
         if (motion.focusMs > 0) tween(motion.focusMs, easing = MotionSpec.EaseOut) else snap(),
@@ -88,6 +92,7 @@ fun FocusCard(
             }
             .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
             .onFocusChanged {
+                if (it.isFocused && !focused) feedback.focusGained()
                 focused = it.isFocused
                 onFocusChange(it.isFocused)
             }
@@ -102,7 +107,10 @@ fun FocusCard(
                 when {
                     direction != null -> event.type == KeyEventType.KeyDown && onDirection(direction)
                     event.key in OkKeys -> {
-                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onClick()
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            if (selectSound) feedback.selected()
+                            onClick()
+                        }
                         true
                     }
                     else -> false

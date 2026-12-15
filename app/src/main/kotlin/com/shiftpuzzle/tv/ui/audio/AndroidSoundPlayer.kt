@@ -56,6 +56,8 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
             SoundCue.Solved -> R.raw.sfx_solved
             SoundCue.ThreeStars -> R.raw.sfx_three_stars
             SoundCue.Chapter -> R.raw.sfx_chapter
+            SoundCue.Tick -> R.raw.sfx_tick
+            SoundCue.Select -> R.raw.sfx_select
         }
     }
 }

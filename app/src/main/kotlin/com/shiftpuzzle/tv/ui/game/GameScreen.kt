@@ -242,6 +242,7 @@ fun GameScreen(
                         icon = ShiftIcon.Undo,
                         hint = if (!boardState.solved && !canUndo) "None" else null,
                         enabled = canUndo,
+                        selectSound = false, // Undo has its own cue
                         tag = GameTags.UNDO,
                         onClick = game::undo,
                         requesters = requesters,
@@ -501,9 +502,11 @@ private fun ActionButton(
     down: GameFocus?,
     hint: String? = null,
     enabled: Boolean = true,
+    selectSound: Boolean = true,
 ) {
     PillButton(
         label = label,
+        selectSound = selectSound,
         icon = icon,
         hint = hint,
         enabled = enabled,
