@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -161,7 +162,12 @@ fun LevelsScreen(
                 onClick = {
                     when (val focused = item) {
                         is PathItem.Level ->
-                            if (progress.isUnlocked(focused.number)) onPlay(focused.number) else toast = lockedToast(focused.number)
+                            if (progress.isUnlocked(focused.number)) {
+                                onPlay(focused.number)
+                            } else {
+                                wobble++
+                                toast = lockedToast(focused.number)
+                            }
                         is PathItem.Bonus ->
                             if (progress.isBonusUnlocked(focused.number)) {
                                 onPlayBonus(focused.number)
@@ -284,13 +290,18 @@ private fun Path(progress: PlayerProgress, page: Int, focused: PathItem, pathFoc
                 )
             },
     ) {
+        // The row reaches into the side margins a little so the nodes (12 on a page with two bonuses) keep a gap.
         Row(
-            Modifier.fillMaxSize(),
-            horizontalArrangement = if (compact) {
-                Arrangement.spacedBy(ShiftDimens.LevelNodeGapCompact, Alignment.CenterHorizontally)
-            } else {
-                Arrangement.SpaceEvenly
-            },
+            Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val extra = ShiftDimens.PathBleed.roundToPx() * 2
+                    val placeable = measurable.measure(
+                        constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra),
+                    )
+                    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+                },
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             stops.forEachIndexed { index, stop ->
@@ -301,6 +312,7 @@ private fun Path(progress: PlayerProgress, page: Int, focused: PathItem, pathFoc
                         focused = pathFocused && stop == focused,
                         size = nodeSize,
                         zigzagUp = index % 2 == 0,
+                        wobble = if (stop == focused) wobble else 0,
                     )
                     is PathItem.Bonus -> BonusNode(
                         number = stop.number,
@@ -317,12 +329,19 @@ private fun Path(progress: PlayerProgress, page: Int, focused: PathItem, pathFoc
 }
 
 @Composable
-private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, size: Dp, zigzagUp: Boolean) {
+private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, size: Dp, zigzagUp: Boolean, wobble: Int) {
     val unlocked = progress.isUnlocked(level)
     val record = progress.record(level)
     val tier = Tier.of(level)
     val screen = LocalScreenColors.current
     val offset = if (zigzagUp) -ShiftDimens.LevelNodeZigzag else ShiftDimens.LevelNodeZigzag
+    val motion = LocalMotionSpec.current
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(wobble) {
+        if (wobble > 0 && !unlocked && motion.mode == MotionMode.Full) {
+            for (angle in WOBBLE_ANGLES) rotation.animateTo(angle, tween(WOBBLE_STEP_MS))
+        }
+    }
     Column(
         modifier = Modifier
             .offset(y = offset)
@@ -331,6 +350,7 @@ private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, size: D
                 val s = if (focused) ShiftDimens.NODE_FOCUS_SCALE else 1f
                 scaleX = s
                 scaleY = s
+                rotationZ = rotation.value
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ShiftDimens.LevelNodeLabelGap),

@@ -43,12 +43,12 @@ object ShiftDimens {
     val SettingIconTile = 43.dp
 
     // Level path
-    val LevelNode = 66.dp
+    val LevelNode = 60.dp
 
     /** Nodes shrink on a page of 11 or 12 nodes (a bonus or two on it) so the row still fits. */
-    val LevelNodeCompact = 58.dp
-    val LevelNodeGap = 10.dp
-    val LevelNodeGapCompact = 7.dp
+    /** How far the path row reaches into each side margin. */
+    val PathBleed = 22.dp
+    val LevelNodeCompact = 52.dp
     val BonusHaloWidth = 3.dp
     val BonusLockedHairline = 1.5.dp
     val LevelNodeZigzag = 21.dp
