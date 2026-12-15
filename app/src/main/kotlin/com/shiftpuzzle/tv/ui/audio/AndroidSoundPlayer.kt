@@ -23,7 +23,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
     private val players = mutableMapOf<MusicTrack, MediaPlayer>()
     private val gains = mutableMapOf<MusicTrack, Float>()
     private val handler = Handler(Looper.getMainLooper())
-    private var active: MusicTrack? = null
+    private var active: MusicScene? = null
     private var fading = false
     private var stepFraction = 1f
 
@@ -32,13 +32,13 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
         runCatching { pool.play(id, EFFECT_VOLUME, EFFECT_VOLUME, 1, 0, 1f) }
     }
 
-    override fun setMusic(track: MusicTrack?) {
-        if (track == active) return
-        val smooth = crossfades(active, track)
-        active = track
-        track?.let(::prepare)
+    override fun setMusic(scene: MusicScene?) {
+        if (scene == active) return
+        val fadeMs = fadeMillis(active, scene)
+        active = scene
+        scene?.let { prepare(it.track) }
         handler.removeCallbacks(fadeStep)
-        stepFraction = if (smooth) TICK_MS / FADE_MS else 1f // 1 = reach the target in a single step
+        stepFraction = if (fadeMs == 0) 1f else TICK_MS / fadeMs.toFloat() // 1 = reach the target in one step
         fading = true
         fadeStep.run()
     }
@@ -85,9 +85,8 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
 
     private companion object {
         const val EFFECT_VOLUME = 0.8f
-        /** Scale applied to each track's own [MusicTrack.level]; 1 = the levels are the player volumes. */
+        /** Scale applied to every [MusicScene.level]; 1 = the levels are the player volumes. */
         const val MUSIC_VOLUME = 1f
-        const val FADE_MS = 1_200f
         const val TICK_MS = 40L
 
         fun resourceOf(track: MusicTrack): Int = when (track) {

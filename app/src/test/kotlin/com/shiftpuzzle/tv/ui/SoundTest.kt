@@ -9,9 +9,9 @@ import com.shiftpuzzle.tv.ui.audio.SoundCue
 import com.shiftpuzzle.tv.ui.audio.SoundPlayer
 import com.shiftpuzzle.tv.ui.audio.MusicScene
 import com.shiftpuzzle.tv.ui.audio.MusicTrack
-import com.shiftpuzzle.tv.ui.audio.crossfades
+import com.shiftpuzzle.tv.ui.audio.fadeMillis
 import com.shiftpuzzle.tv.ui.audio.gainTarget
-import com.shiftpuzzle.tv.ui.audio.musicTrackFor
+import com.shiftpuzzle.tv.ui.audio.musicFor
 import com.shiftpuzzle.tv.ui.audio.stepGain
 import com.shiftpuzzle.tv.ui.audio.toCue
 import com.shiftpuzzle.tv.ui.game.BoardEvent
@@ -36,7 +36,7 @@ class SoundTest {
     private class Recorder : SoundPlayer {
         val played = mutableListOf<SoundCue>()
         override fun play(cue: SoundCue) { played += cue }
-        override fun setMusic(track: MusicTrack?) = Unit
+        override fun setMusic(scene: MusicScene?) = Unit
         override fun release() = Unit
     }
 
@@ -56,34 +56,40 @@ class SoundTest {
     @Test
     fun musicNeedsTheSettingAndAVisibleApp() {
         val on = AppSettings(music = true)
-        assertNull("off by default", musicTrackFor(AppSettings(music = false), true, MusicScene.Menu))
-        assertNull(musicTrackFor(on, appVisible = false, scene = MusicScene.Game))
-        assertEquals(MusicTrack.Menu, musicTrackFor(on, true, MusicScene.Menu))
+        assertNull("off by default", musicFor(AppSettings(music = false), true, MusicScene.Menu))
+        assertNull(musicFor(on, appVisible = false, scene = MusicScene.Game))
+        assertEquals(MusicScene.Menu, musicFor(on, true, MusicScene.Menu))
     }
 
     @Test
-    fun oneMusicSettingGovernsBothTracksAndTheSceneChoosesTheTrack() {
+    fun oneMusicSettingGovernsBothTracks() {
         val on = AppSettings(music = true)
-        assertEquals(MusicTrack.Game, musicTrackFor(on, true, MusicScene.Game))
-        assertNull(musicTrackFor(on.copy(music = false), true, MusicScene.Game))
+        assertEquals(MusicScene.Game, musicFor(on, true, MusicScene.Game))
+        assertNull(musicFor(on.copy(music = false), true, MusicScene.Game))
+        assertNull(musicFor(on.copy(music = false), true, MusicScene.GamePaused))
     }
 
     @Test
-    fun gameTrackIsLouderThanMenuTrack() {
-        assertTrue(MusicTrack.Game.level > MusicTrack.Menu.level)
-        assertEquals(0.65f, MusicTrack.Game.level, 0f)
-        assertEquals(0.40f, MusicTrack.Menu.level, 0f)
-        assertEquals(0.40f, gainTarget(MusicTrack.Menu, MusicTrack.Menu, 1f), 0f)
-        assertEquals(0f, gainTarget(MusicTrack.Game, MusicTrack.Menu, 1f), 0f)
-        assertEquals(0f, gainTarget(MusicTrack.Menu, null, 1f), 0f)
+    fun levelsAre40ForMenuAnd65ForGameAndAPauseSheetKeepsTheGameTrackAt40() {
+        assertEquals(0.40f, MusicScene.Menu.level, 0f)
+        assertEquals(0.65f, MusicScene.Game.level, 0f)
+        assertEquals(MusicTrack.Game, MusicScene.GamePaused.track)
+        assertEquals(0.40f, MusicScene.GamePaused.level, 0f)
+        assertEquals(0.40f, gainTarget(MusicTrack.Menu, MusicScene.Menu, 1f), 0f)
+        assertEquals(0.40f, gainTarget(MusicTrack.Game, MusicScene.GamePaused, 1f), 0f)
+        assertEquals(0f, gainTarget(MusicTrack.Menu, MusicScene.GamePaused, 1f), 0f)
+        assertEquals(0f, gainTarget(MusicTrack.Game, null, 1f), 0f)
     }
 
     @Test
-    fun onlyLeavingTheGameCutsInstantly() {
-        assertFalse(crossfades(MusicTrack.Game, MusicTrack.Menu))
-        assertTrue(crossfades(MusicTrack.Menu, MusicTrack.Game))
-        assertTrue(crossfades(null, MusicTrack.Menu))
-        assertTrue(crossfades(MusicTrack.Game, null))
+    fun leavingTheGameCutsInstantlyEnteringCrossfadesAndPausingOnlyEases() {
+        assertEquals(0, fadeMillis(MusicScene.Game, MusicScene.Menu))
+        assertEquals(0, fadeMillis(MusicScene.GamePaused, MusicScene.Menu))
+        assertEquals(1_200, fadeMillis(MusicScene.Menu, MusicScene.Game))
+        assertEquals(1_200, fadeMillis(null, MusicScene.Menu))
+        assertEquals(1_200, fadeMillis(MusicScene.Game, null))
+        assertEquals(350, fadeMillis(MusicScene.Game, MusicScene.GamePaused))
+        assertEquals(350, fadeMillis(MusicScene.GamePaused, MusicScene.Game))
     }
 
     @Test
@@ -98,7 +104,7 @@ class SoundTest {
     @Test
     fun silentPlayerDoesNothing() {
         SilentSoundPlayer.play(SoundCue.Solved)
-        SilentSoundPlayer.setMusic(MusicTrack.Game)
+        SilentSoundPlayer.setMusic(MusicScene.Game)
         SilentSoundPlayer.release()
     }
 }
@@ -107,7 +113,7 @@ class FocusFeedbackTest {
     private class Recorder : SoundPlayer {
         val played = mutableListOf<SoundCue>()
         override fun play(cue: SoundCue) { played += cue }
-        override fun setMusic(track: MusicTrack?) = Unit
+        override fun setMusic(scene: MusicScene?) = Unit
         override fun release() = Unit
     }
 

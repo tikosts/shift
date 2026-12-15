@@ -78,9 +78,6 @@ data class PillStyle(
             focusedSmall = ShiftColors.FocusedSmallText,
         )
 
-        /** On the dark pause sheet. */
-        val Sheet = Default.copy(container = ShiftColors.SheetButton, ringGap = ShiftColors.Raised)
-
         /** On a full-colour screen such as Results: 14 % ink, inverting to solid ink when focused. */
         fun onColor(screen: Color) = PillStyle(
             container = ShiftColors.OnColor.copy(alpha = ShiftAlpha.ON_COLOR_PILL),
@@ -93,7 +90,7 @@ data class PillStyle(
             focusedSmall = ShiftColors.SheetBody,
         )
 
-        /** On a light confirmation dialog: focused buttons invert to ink with a cream gap. */
+        /** On a light confirmation dialog or the pause sheet: focused buttons invert to ink with a cream gap. */
         val Dialog = PillStyle(
             container = ShiftColors.DialogButton,
             content = ShiftColors.OnColor,

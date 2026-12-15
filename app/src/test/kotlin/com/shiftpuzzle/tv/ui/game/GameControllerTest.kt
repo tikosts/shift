@@ -147,7 +147,7 @@ class GameControllerTest {
         runCurrent()
         advanceClock(4)
         g.requestRestart()
-        assertEquals(GameOverlay.RestartConfirm(fromPause = false), g.overlay())
+        assertEquals(GameOverlay.RestartConfirm, g.overlay())
         assertEquals(1, g.moves())
         advanceClock(30) // the dialog is a pause: this time is not counted
         assertEquals(4_000L, g.elapsedMillis())
@@ -161,7 +161,7 @@ class GameControllerTest {
     }
 
     @Test
-    fun `cancelling a restart returns to where it was opened from`() = runTest {
+    fun `cancelling the board button's restart returns to the board`() = runTest {
         val g = game()
         g.ok()
         runCurrent()
@@ -171,12 +171,24 @@ class GameControllerTest {
         assertEquals(GameOverlay.None, g.overlay())
         assertEquals(1, g.moves())
 
+        g.requestRestart()
+        g.back() // Back on a dialog is its safe action
+        assertEquals(GameOverlay.None, g.overlay())
+        assertEquals(1, g.moves())
+    }
+
+    @Test
+    fun `restart level on the pause sheet restarts at once without asking`() = runTest {
+        val g = game()
+        g.ok()
+        runCurrent()
+        advanceClock(4)
         g.pause()
         g.requestRestart()
-        assertEquals(GameOverlay.RestartConfirm(fromPause = true), g.overlay())
-        g.back() // Back on a dialog is its safe action
-        assertEquals(GameOverlay.Pause, g.overlay())
-        assertEquals(1, g.moves())
+        assertEquals(GameOverlay.None, g.overlay())
+        assertEquals(0, g.moves())
+        assertEquals(start, g.board.state.value.board)
+        assertEquals(0L, g.elapsedMillis())
     }
 
     @Test
@@ -258,34 +270,5 @@ class GameControllerTest {
         runCurrent()
         assertFalse(called)
         assertNull(g.state.value.result)
-    }
-
-    @Test
-    fun `main menu from the pause sheet asks first and cancel returns to the pause sheet`() = runTest {
-        val g = game()
-        g.pause()
-        g.requestLeave()
-        assertEquals(GameOverlay.LeaveConfirm, g.overlay())
-        g.cancelLeave()
-        assertEquals(GameOverlay.Pause, g.overlay())
-    }
-
-    @Test
-    fun `back on the leave dialog is the safe action`() = runTest {
-        val g = game()
-        g.pause()
-        g.requestLeave()
-        g.back()
-        assertEquals(GameOverlay.Pause, g.overlay())
-    }
-
-    @Test
-    fun `leaving can only be requested from the pause sheet and keeps the clock stopped`() = runTest {
-        val g = game()
-        g.requestLeave()
-        assertEquals(GameOverlay.None, g.overlay())
-        g.pause()
-        g.requestLeave()
-        assertTrue(!g.state.value.clock.isRunning)
     }
 }

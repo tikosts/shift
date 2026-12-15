@@ -28,11 +28,8 @@ sealed interface GameOverlay {
     /** One-time notice at start: the saved game was damaged and has been dropped. */
     data object CorruptSave : GameOverlay
 
-    /** "Restart Level N?"; [fromPause] says whether Cancel returns to the pause sheet or to the board. */
-    data class RestartConfirm(val fromPause: Boolean) : GameOverlay
-
-    /** "Leave this game?" opened from the pause sheet; the game is already saved. */
-    data object LeaveConfirm : GameOverlay
+    /** "Restart Level N?", asked by the board's Restart button; Cancel returns to the board. */
+    data object RestartConfirm : GameOverlay
 }
 
 enum class ToastKind { NothingToUndo, AlreadyAtStart }
@@ -146,13 +143,17 @@ class GameController(
 
     // ---- Restart ----
 
-    /** The Restart button or menu item: confirms first unless nothing would be lost. */
+    /**
+     * Restart. The board's button confirms first unless nothing would be lost; "Restart level" on the pause
+     * sheet is already a deliberate choice and restarts at once.
+     */
     fun requestRestart() {
         val fromPause = _state.value.overlay == GameOverlay.Pause
         when {
             solved -> Unit // input is locked from the solving move until the results screen
             board.state.value.session.moveCount == 0 -> showToast(ToastKind.AlreadyAtStart)
-            else -> setOverlay(GameOverlay.RestartConfirm(fromPause))
+            fromPause -> restartNow()
+            else -> setOverlay(GameOverlay.RestartConfirm)
         }
     }
 
@@ -161,30 +162,19 @@ class GameController(
     }
 
     fun cancelRestart() {
-        val overlay = _state.value.overlay as? GameOverlay.RestartConfirm ?: return
-        setOverlay(if (overlay.fromPause) GameOverlay.Pause else GameOverlay.None)
+        if (_state.value.overlay == GameOverlay.RestartConfirm) setOverlay(GameOverlay.None)
     }
 
     // ---- Back ----
 
     /** The remote's Back key. Always handled here so Back can never leave or discard the game. */
-    /** Pause sheet → "Main menu": asks before leaving. Cancelling returns to the pause sheet. */
-    fun requestLeave() {
-        if (_state.value.overlay == GameOverlay.Pause) setOverlay(GameOverlay.LeaveConfirm)
-    }
-
-    fun cancelLeave() {
-        if (_state.value.overlay == GameOverlay.LeaveConfirm) setOverlay(GameOverlay.Pause)
-    }
-
     fun back() {
         if (solved) return
         when (_state.value.overlay) {
             GameOverlay.None -> pause()
             GameOverlay.Pause -> resume()
             GameOverlay.CorruptSave -> dismissNotice()
-            is GameOverlay.RestartConfirm -> cancelRestart()
-            GameOverlay.LeaveConfirm -> cancelLeave()
+            GameOverlay.RestartConfirm -> cancelRestart()
         }
     }
 

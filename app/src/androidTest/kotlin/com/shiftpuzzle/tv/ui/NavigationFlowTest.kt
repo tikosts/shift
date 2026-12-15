@@ -104,26 +104,20 @@ class NavigationFlowTest {
     }
 
     @Test
-    fun mainMenuAsksFirstThenGoesHomeKeepingTheGame() {
+    fun mainMenuGoesStraightHomeKeepingTheGame() {
         FileGameStore(gameFile).write(TestSolver.oneMoveFromSolved(level = 1))
         show()
         press(HomeTags.PRIMARY, ok) // Continue → restored, paused
         compose.onNodeWithTag(OverlayTags.PAUSE_SHEET).assertIsDisplayed()
         press(OverlayTags.PAUSE_RESUME, listOf(Key.DirectionDown, Key.DirectionDown))
         compose.onNodeWithTag(OverlayTags.PAUSE_MENU).assertIsFocused()
-        press(OverlayTags.PAUSE_MENU, ok)
-        compose.onNodeWithText("Leave this game?").assertIsDisplayed()
-        compose.onNodeWithTag(OverlayTags.CONFIRM_CANCEL).assertIsFocused() // safe action first
-        press(OverlayTags.CONFIRM_CANCEL, ok) // Keep playing → back to the pause sheet
-        compose.onNodeWithTag(OverlayTags.PAUSE_SHEET).assertIsDisplayed()
-        press(OverlayTags.PAUSE_RESUME, listOf(Key.DirectionDown, Key.DirectionDown, ok))
-        press(OverlayTags.CONFIRM_CANCEL, Key.DirectionRight)
-        press(OverlayTags.CONFIRM_OK, ok)
+        press(OverlayTags.PAUSE_MENU, ok) // no "Leave this game?" step
+        compose.onNodeWithTag(OverlayTags.CONFIRM_DIALOG).assertDoesNotExist()
         compose.onNodeWithTag(HomeTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithText("Continue").assertIsDisplayed()
         assertTrue(FileGameStore(gameFile).read() is StoreRead.Found) // the game is still saved
 
-        // Coming back with Continue must be a fresh visit: the restored pause sheet, not the old dialog.
+        // Coming back with Continue must be a fresh visit: the restored pause sheet.
         press(HomeTags.PRIMARY, ok)
         compose.onNodeWithTag(OverlayTags.PAUSE_SHEET).assertIsDisplayed()
         compose.onNodeWithTag(OverlayTags.CONFIRM_DIALOG).assertDoesNotExist()

@@ -56,7 +56,7 @@ private fun Scrim(modifier: Modifier = Modifier, content: @Composable () -> Unit
 }
 
 /**
- * The pause sheet: dark raised card with stacked buttons. Resume is focused first; Up/Down move between
+ * The pause sheet: a light card like the confirmation dialogs, with stacked buttons. Resume is focused first; Up/Down move between
  * the buttons, Left/Right do nothing (focus can't escape to the board underneath).
  */
 @Composable
@@ -79,19 +79,19 @@ fun PauseSheet(
                 .testTag(OverlayTags.PAUSE_SHEET)
                 .semantics { paneTitle = title }
                 .width(ShiftDimens.PauseSheetWidth)
-                .background(ShiftColors.Raised, ShiftShapes.Dialog)
+                .background(ShiftColors.DialogSurface, ShiftShapes.Dialog)
                 .padding(ShiftDimens.PauseSheetPadding),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Text(title, style = ShiftType.DialogTitle)
-            if (message != null) Text(message, style = ShiftType.BodySmall.copy(color = ShiftColors.SheetBody))
-            Text(summary, style = ShiftType.BodySmall.copy(color = ShiftColors.SheetBody))
+            Text(title, style = ShiftType.DialogTitle.copy(color = ShiftColors.OnColor))
+            if (message != null) Text(message, style = ShiftType.BodySmall.copy(color = ShiftColors.DialogBody))
+            Text(summary, style = ShiftType.BodySmall.copy(color = ShiftColors.DialogBody))
             Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 PillButton(
                     label = "Resume",
                     icon = ShiftIcon.Play,
                     onClick = onResume,
-                    style = PillStyle.Sheet,
+                    style = PillStyle.Dialog,
                     focusRequester = resume,
                     onDirection = consuming(Direction.Down to restart),
                     modifier = Modifier.fillMaxWidth().testTag(OverlayTags.PAUSE_RESUME),
@@ -100,7 +100,7 @@ fun PauseSheet(
                     label = "Restart level",
                     icon = ShiftIcon.Restart,
                     onClick = onRestart,
-                    style = PillStyle.Sheet,
+                    style = PillStyle.Dialog,
                     focusRequester = restart,
                     onDirection = consuming(Direction.Up to resume, Direction.Down to menu),
                     modifier = Modifier.fillMaxWidth().testTag(OverlayTags.PAUSE_RESTART),
@@ -109,7 +109,7 @@ fun PauseSheet(
                     label = "Main menu",
                     icon = ShiftIcon.Home,
                     onClick = onMainMenu,
-                    style = PillStyle.Sheet,
+                    style = PillStyle.Dialog,
                     focusRequester = menu,
                     onDirection = consuming(Direction.Up to restart),
                     modifier = Modifier.fillMaxWidth().testTag(OverlayTags.PAUSE_MENU),

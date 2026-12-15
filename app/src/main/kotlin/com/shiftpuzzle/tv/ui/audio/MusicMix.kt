@@ -2,43 +2,43 @@ package com.shiftpuzzle.tv.ui.audio
 
 import com.shiftpuzzle.tv.domain.AppSettings
 
-/** Which background track is wanted. One "Background music" setting governs both. */
-enum class MusicTrack(
-    /** Player volume (0..1) this track plays at, so entering a game is felt as a lift. */
-    val level: Float,
-) {
-    /** Calm loop for the home, levels and settings screens, results and the like. */
-    Menu(0.40f),
-
-    /** Livelier loop for the board, including its pause sheet and dialogs (no change of track there). */
-    Game(0.65f),
-}
-
-/** What the player is doing, as far as music is concerned. */
-enum class MusicScene { Menu, Game }
+/** The two loops. One "Background music" setting governs both. */
+enum class MusicTrack { Menu, Game }
 
 /**
- * The track to play, or null for silence: the setting must be on and the app on screen. The track follows
- * the scene, not the clock, so it changes when the board opens and not when the first move starts.
+ * What the player is doing, as far as music is concerned: which loop plays and how loud ([level] is the
+ * player volume, 0..1). Entering a game lifts the level so the start is felt; a pause sheet or dialog over
+ * the board keeps the same loop and only lowers it.
  */
-fun musicTrackFor(settings: AppSettings, appVisible: Boolean, scene: MusicScene): MusicTrack? = when {
-    !settings.music || !appVisible -> null
-    scene == MusicScene.Game -> MusicTrack.Game
-    else -> MusicTrack.Menu
+enum class MusicScene(val track: MusicTrack, val level: Float) {
+    Menu(MusicTrack.Menu, 0.40f),
+    Game(MusicTrack.Game, 0.65f),
+    GamePaused(MusicTrack.Game, 0.40f),
 }
 
-/** Moves [current] toward [target] by at most [maxStep]; the crossfade is made of these steps. */
+/** The scene to play, or null for silence: the setting must be on and the app on screen. */
+fun musicFor(settings: AppSettings, appVisible: Boolean, scene: MusicScene): MusicScene? =
+    if (settings.music && appVisible) scene else null
+
+/** Moves [current] toward [target] by at most [maxStep]; the fades are made of these steps. */
 fun stepGain(current: Float, target: Float, maxStep: Float): Float = when {
     current < target -> minOf(current + maxStep, target)
     else -> maxOf(current - maxStep, target)
 }
 
-/** Each track's volume target given the wanted [active] one: the active track at its level, the rest at zero. */
-fun gainTarget(track: MusicTrack, active: MusicTrack?, masterVolume: Float): Float =
-    if (track == active) track.level * masterVolume else 0f
+/** [track]'s volume target while [active] is playing: its level if it is the active track, else zero. */
+fun gainTarget(track: MusicTrack, active: MusicScene?, masterVolume: Float): Float =
+    if (active?.track == track) active.level * masterVolume else 0f
+
+const val CROSSFADE_MS = 1_200
+const val DUCK_MS = 350
 
 /**
- * Whether a change of track crossfades. Going into a game eases in; coming back out to the menu cuts at once
- * (the player's decision), so leaving a board never keeps its livelier loop running under the menu.
+ * How long the change from [from] to [to] takes. Into a game it crossfades; coming out of a game to the menu it
+ * cuts at once (0); the same loop getting louder or quieter (pause sheet) is a short ease.
  */
-fun crossfades(from: MusicTrack?, to: MusicTrack?): Boolean = !(from == MusicTrack.Game && to == MusicTrack.Menu)
+fun fadeMillis(from: MusicScene?, to: MusicScene?): Int = when {
+    from?.track == MusicTrack.Game && to?.track == MusicTrack.Menu -> 0
+    from != null && to != null && from.track == to.track -> DUCK_MS
+    else -> CROSSFADE_MS
+}

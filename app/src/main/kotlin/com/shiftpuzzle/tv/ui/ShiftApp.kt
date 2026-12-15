@@ -107,7 +107,16 @@ fun ShiftApp(
     }
     // The board, and the chapter card that opens it, play the game track; its pause sheet and dialogs stay on it.
     val inGame = screen is AppScreen.Playing || screen is AppScreen.Chapter
-    LaunchedEffect(inGame) { onMusicScene(if (inGame) MusicScene.Game else MusicScene.Menu) }
+    var gamePaused by remember { mutableStateOf(false) }
+    LaunchedEffect(inGame, gamePaused) {
+        onMusicScene(
+            when {
+                !inGame -> MusicScene.Menu
+                gamePaused -> MusicScene.GamePaused
+                else -> MusicScene.Game
+            },
+        )
+    }
     var missingLevel by remember { mutableStateOf<Int?>(null) }
     var guard by remember { mutableStateOf<StartGuard?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -253,6 +262,7 @@ fun ShiftApp(
                     progress = repository,
                     onSolved = { screen = AppScreen.Results(it, current.attempt) },
                     onExit = { screen = AppScreen.Home() },
+                    onPausedChange = { gamePaused = it },
                 )
                 is AppScreen.Chapter -> ChapterCard(
                     level = current.level,

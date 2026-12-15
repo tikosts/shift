@@ -19,19 +19,19 @@ fun BoardEvent.toCue(): SoundCue? = when (this) {
 
 interface SoundPlayer {
     fun play(cue: SoundCue)
-    /** Fades to [track] (null = fade out to silence). Calling it again with the same track changes nothing. */
-    fun setMusic(track: MusicTrack?)
+    /** Moves the music to [scene] (null = fade out to silence); the same scene again changes nothing. */
+    fun setMusic(scene: MusicScene?)
     fun release()
 }
 
 /** Used by previews and tests, and when nothing is provided: no output at all. */
 object SilentSoundPlayer : SoundPlayer {
     override fun play(cue: SoundCue) = Unit
-    override fun setMusic(track: MusicTrack?) = Unit
+    override fun setMusic(scene: MusicScene?) = Unit
     override fun release() = Unit
 }
 
-/** Drops effects while "Sound effects" is off. Music is driven separately by [musicTrackFor]. */
+/** Drops effects while "Sound effects" is off. Music is driven separately by [musicFor]. */
 class SettingsGatedSoundPlayer(
     private val delegate: SoundPlayer,
     private val settings: () -> AppSettings,

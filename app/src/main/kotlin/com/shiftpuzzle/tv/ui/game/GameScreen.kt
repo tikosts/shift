@@ -93,7 +93,7 @@ private val StarLabelWidth = 48.dp
 
 /**
  * The gameplay screen (the design spec §4.6): top bar, star pace and best record on the left, the
- * board, Undo/Restart/Pause on the right, and a status line. Pause sheet and restart confirmation are
+ * board, Undo/Restart/Pause on the right, and a status line. Pause sheet and the board button's restart confirmation are
  * overlays over it.
  *
  * Focus is explicit (no default traversal): the board is one focus target; Right from its last column
@@ -107,6 +107,8 @@ fun GameScreen(
     onSolved: (SolveResult) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Tells the caller whether a sheet or dialog is over the board (the music is turned down then). */
+    onPausedChange: (Boolean) -> Unit = {},
     /** Changes on Replay so the same puzzle starts again from a fresh state holder. */
     attempt: Int = 0,
 ) {
@@ -126,6 +128,8 @@ fun GameScreen(
     val gameState by game.state.collectAsStateWithLifecycle()
     val motion = LocalMotionSpec.current
     val sound = LocalSoundPlayer.current
+    LaunchedEffect(gameState.paused) { onPausedChange(gameState.paused) }
+    DisposableEffect(Unit) { onDispose { onPausedChange(false) } }
     LaunchedEffect(game) { game.board.events.collect { event -> event.toCue()?.let(sound::play) } }
 
     // Focus: one requester per focus target; `focus` is the one the player was last on, for the status
@@ -293,7 +297,7 @@ fun GameScreen(
                 summary = "$name · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
                 onResume = game::resume,
                 onRestart = game::requestRestart,
-                onMainMenu = game::requestLeave,
+                onMainMenu = onExit,
             )
         }
         AnimatedVisibility(
@@ -310,7 +314,7 @@ fun GameScreen(
             )
         }
         AnimatedVisibility(
-            visible = gameState.overlay is GameOverlay.RestartConfirm,
+            visible = gameState.overlay == GameOverlay.RestartConfirm,
             enter = fadeIn(overlayFade),
             exit = fadeOut(overlayFade),
         ) {
@@ -322,21 +326,6 @@ fun GameScreen(
                 confirmLabel = "Restart",
                 onCancel = game::cancelRestart,
                 onConfirm = game::confirmRestart,
-            )
-        }
-        AnimatedVisibility(
-            visible = gameState.overlay == GameOverlay.LeaveConfirm,
-            enter = fadeIn(overlayFade),
-            exit = fadeOut(overlayFade),
-        ) {
-            ConfirmDialog(
-                title = "Leave this game?",
-                body = "Your board, moves and time are saved on this TV. " +
-                    "Choose Continue on the home screen to pick up where you left off.",
-                cancelLabel = "Keep playing",
-                confirmLabel = "Main menu",
-                onCancel = game::cancelLeave,
-                onConfirm = onExit,
             )
         }
     }

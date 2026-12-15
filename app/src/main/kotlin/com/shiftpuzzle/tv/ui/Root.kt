@@ -15,7 +15,7 @@ import com.shiftpuzzle.tv.ui.audio.LocalFocusSoundGate
 import com.shiftpuzzle.tv.ui.audio.LocalSoundPlayer
 import com.shiftpuzzle.tv.ui.audio.SettingsGatedSoundPlayer
 import com.shiftpuzzle.tv.ui.audio.MusicScene
-import com.shiftpuzzle.tv.ui.audio.musicTrackFor
+import com.shiftpuzzle.tv.ui.audio.musicFor
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,7 +46,7 @@ fun ShiftRoot() {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { visible = true }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { visible = false }
     var scene by remember { mutableStateOf(MusicScene.Menu) }
-    LaunchedEffect(current.music, visible, scene) { player.setMusic(musicTrackFor(current, visible, scene)) }
+    LaunchedEffect(current.music, visible, scene) { player.setMusic(musicFor(current, visible, scene)) }
     ShiftTheme(motionMode = current.motionMode) {
         val gate = remember { FocusSoundGate() }
         CompositionLocalProvider(LocalSoundPlayer provides sound, LocalFocusSoundGate provides gate) {
