@@ -358,11 +358,7 @@ private fun NumberTile(
             }
             .background(ShiftColors.tileColor(value), shape)
             .drawWithContent {
-                drawRect(
-                    color = Color.Black.copy(alpha = ShiftAlpha.TILE_LIP),
-                    topLeft = Offset(0f, this.size.height - lip.toPx()),
-                    size = Size(this.size.width, lip.toPx()),
-                )
+                drawTileLip(radius.toPx(), lip.toPx(), Color.Black.copy(alpha = ShiftAlpha.TILE_LIP))
                 drawContent()
                 movableDirection?.let {
                     drawMovableArrow(

@@ -6,6 +6,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
@@ -65,4 +68,18 @@ internal fun DrawScope.drawMovableArrow(direction: Direction, width: Dp, height:
         close()
     }
     rotate(degrees) { drawPath(path, color) }
+}
+
+/**
+ * The tile's bottom lip, like CSS `box-shadow: inset 0 -<lip> 0 <color>`: the part of the rounded tile that is not
+ * covered by the same rounded shape moved up by [lip]. Its outer edge follows the tile's rounded corners, and its
+ * top edge curves up into them, instead of being a flat band across the bottom.
+ */
+fun DrawScope.drawTileLip(cornerRadius: Float, lip: Float, color: Color) {
+    val corner = CornerRadius(cornerRadius)
+    val tile = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }
+    val face = Path().apply { addRoundRect(RoundRect(0f, -lip, size.width, size.height - lip, corner)) }
+    clipPath(tile) {
+        clipPath(face, ClipOp.Difference) { drawRect(color) }
+    }
 }
