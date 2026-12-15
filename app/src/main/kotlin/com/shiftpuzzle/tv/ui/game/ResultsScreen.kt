@@ -50,11 +50,18 @@ import com.shiftpuzzle.tv.ui.theme.tierColor
 import com.shiftpuzzle.tv.ui.components.PipStyle
 import com.shiftpuzzle.tv.ui.components.DifficultyPips
 import com.shiftpuzzle.tv.model.Tier
+import com.shiftpuzzle.tv.ui.bonus.bonusResultTitle
+import com.shiftpuzzle.tv.ui.bonus.bonusBadges
+import com.shiftpuzzle.tv.ui.bonus.GOLD_FILLED
+import com.shiftpuzzle.tv.ui.bonus.bonusAdvice
+import com.shiftpuzzle.tv.domain.BonusResult
+import com.shiftpuzzle.tv.domain.BonusConfig
 
 object ResultsTags {
     const val SCREEN = "results-screen"
     const val TITLE = "results-title"
     const val NEXT = "results-next"
+    const val BONUS = "results-bonus"
     const val REPLAY = "results-replay"
     const val LEVELS = "results-levels"
     const val HOME = "results-home"
@@ -69,6 +76,7 @@ fun starGlyphs(count: Int): String = "★".repeat(count)
 fun resultBadges(result: LevelResult): List<String> = buildList {
     val previous = result.previous
     if (result.firstClear) add("First clear")
+    result.unlockedBonus?.let { add("$GOLD_FILLED Gold bonus $it unlocked") }
     if (previous != null && result.improvedStars) {
         add("Improved ${starGlyphs(previous.bestStars)} → ${starGlyphs(result.stars)}")
     }
@@ -123,6 +131,10 @@ data class ResultsView(
     val advice: String,
     /** The level's tier, for the difficulty line under the title; null for a Daily. */
     val tier: Tier? = null,
+    /** Three cards (label, value, note); null shows the standard Moves, Time and "3 stars at" cards. */
+    val cards: List<Triple<String, String, String>>? = null,
+    /** Fill of an earned star: sun by default, ink on gold. */
+    val earnedStar: Color = ShiftColors.Star,
 )
 
 /**
@@ -137,6 +149,8 @@ fun ResultsScreen(
     onLevels: () -> Unit,
     modifier: Modifier = Modifier,
     onCampaignComplete: () -> Unit = {},
+    /** Starts the gold bonus this clear unlocked. */
+    onPlayBonus: (Int) -> Unit = {},
 ) {
     BackHandler(onBack = onLevels)
     val sound = LocalSoundPlayer.current
@@ -156,14 +170,44 @@ fun ResultsScreen(
         advice = resultAdvice(result),
         tier = result.tier,
     )
+    val bonus = remember { FocusRequester() }
     val next = remember { FocusRequester() }
     val replay = remember { FocusRequester() }
     val levels = remember { FocusRequester() }
     // The forward button is Next level, or on the first clear of level 50 the way to the Campaign complete screen.
     val finishesCampaign = result.isFinalLevel && result.campaignCompleted
     val hasNext = !result.isFinalLevel || finishesCampaign
-    LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
+    // The unlock moment (the v1.2 spec §3.2): "Play gold bonus" comes first and holds the focus.
+    val unlockedBonus = result.unlockedBonus
+    LaunchedEffect(Unit) { (if (unlockedBonus != null) bonus else if (hasNext) next else replay).requestFocus() }
+    // Buttons left to right; Left/Right move along this row and stop at its ends.
+    val order = buildList {
+        if (unlockedBonus != null) add(bonus)
+        if (hasNext) add(next)
+        add(replay)
+        add(levels)
+    }
+    fun step(from: FocusRequester, direction: Direction): Boolean {
+        val target = when (direction) {
+            Direction.Left -> order.getOrNull(order.indexOf(from) - 1)
+            Direction.Right -> order.getOrNull(order.indexOf(from) + 1)
+            else -> null
+        }
+        target?.requestFocus()
+        return true
+    }
     ResultsFrame(view, modifier) { style ->
+        if (unlockedBonus != null) {
+            PillButton(
+                label = "Play gold bonus",
+                icon = ShiftIcon.Play,
+                onClick = { onPlayBonus(unlockedBonus) },
+                style = style,
+                focusRequester = bonus,
+                onDirection = { step(bonus, it) },
+                modifier = Modifier.testTag(ResultsTags.BONUS),
+            )
+        }
         if (hasNext) {
             PillButton(
                 label = if (finishesCampaign) "Continue" else "Next level",
@@ -171,10 +215,7 @@ fun ResultsScreen(
                 onClick = if (finishesCampaign) onCampaignComplete else onNextLevel,
                 style = style,
                 focusRequester = next,
-                onDirection = { direction ->
-                    if (direction == Direction.Right) replay.requestFocus()
-                    true
-                },
+                onDirection = { step(next, it) },
                 modifier = Modifier.testTag(ResultsTags.NEXT),
             )
         }
@@ -184,14 +225,7 @@ fun ResultsScreen(
             onClick = onReplay,
             style = style,
             focusRequester = replay,
-            onDirection = { direction ->
-                when (direction) {
-                    Direction.Left -> if (hasNext) next.requestFocus()
-                    Direction.Right -> levels.requestFocus()
-                    else -> Unit
-                }
-                true
-            },
+            onDirection = { step(replay, it) },
             modifier = Modifier.testTag(ResultsTags.REPLAY),
         )
         PillButton(
@@ -200,10 +234,7 @@ fun ResultsScreen(
             onClick = onLevels,
             style = style,
             focusRequester = levels,
-            onDirection = { direction ->
-                if (direction == Direction.Left) replay.requestFocus()
-                true
-            },
+            onDirection = { step(levels, it) },
             modifier = Modifier.testTag(ResultsTags.LEVELS),
         )
     }
@@ -312,11 +343,14 @@ private fun ResultsFrame(
                     modifier = Modifier.testTag(ResultsTags.TITLE).semantics { heading() },
                 )
                 view.tier?.let { DifficultyPips(it, PipStyle.Results) }
-                StarRow(filled = view.stars, animate = true, modifier = Modifier.padding(vertical = 2.dp))
+                StarRow(filled = view.stars, animate = true, earnedColor = view.earnedStar, modifier = Modifier.padding(vertical = 2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    ResultCard("Moves", view.moves, view.movesNote)
-                    ResultCard("Time", view.time, view.timeNote)
-                    ResultCard("3 stars at", view.limit, view.limitNote)
+                    val cards = view.cards ?: listOf(
+                        Triple("Moves", view.moves, view.movesNote),
+                        Triple("Time", view.time, view.timeNote),
+                        Triple("3 stars at", view.limit, view.limitNote),
+                    )
+                    cards.forEach { (label, value, note) -> ResultCard(label, value, note) }
                 }
                 Text(
                     view.advice,
@@ -386,5 +420,91 @@ private fun Confetti() {
                     .background(bit.color, ShiftShapes.Confetti),
             )
         }
+    }
+}
+
+/**
+ * The Bonus solved screen (the v1.2 spec §3.6): full gold, confetti, ink badges and stars, Time / Moves / Gold
+ * stars cards. Next chapter starts the first level of the next tier and is hidden after bonus 5. Back returns to
+ * the Levels path on the bonus node.
+ */
+@Composable
+fun BonusResultsScreen(
+    result: BonusResult,
+    onNextChapter: () -> Unit,
+    onReplay: () -> Unit,
+    onLevels: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onLevels)
+    val sound = LocalSoundPlayer.current
+    LaunchedEffect(Unit) { if (result.goldStars == 3) sound.play(SoundCue.ThreeStars) }
+    val view = ResultsView(
+        screen = ShiftColors.Gold,
+        badges = bonusBadges(result),
+        title = bonusResultTitle(result.number),
+        stars = result.goldStars,
+        moves = result.moves.toString(),
+        movesNote = "not scored",
+        time = formatElapsed(result.timeMillis),
+        timeNote = "limit ${result.limitMillis / 1000} s",
+        limit = "",
+        limitNote = "",
+        advice = bonusAdvice(result),
+        cards = listOf(
+            Triple("Time", formatElapsed(result.timeMillis), "limit ${result.limitMillis / 1000} s"),
+            Triple("Moves", result.moves.toString(), "not scored"),
+            Triple("Gold stars", result.goldStarTotal.toString(), "of ${BonusConfig.MAX_GOLD_STARS} total"),
+        ),
+        earnedStar = ShiftColors.OnColor,
+    )
+    val next = remember { FocusRequester() }
+    val replay = remember { FocusRequester() }
+    val levels = remember { FocusRequester() }
+    val hasNext = result.hasNextChapter
+    LaunchedEffect(Unit) { (if (hasNext) next else replay).requestFocus() }
+    ResultsFrame(view, modifier) { style ->
+        if (hasNext) {
+            PillButton(
+                label = "Next chapter",
+                icon = ShiftIcon.Play,
+                onClick = onNextChapter,
+                style = style,
+                focusRequester = next,
+                onDirection = { direction ->
+                    if (direction == Direction.Right) replay.requestFocus()
+                    true
+                },
+                modifier = Modifier.testTag(ResultsTags.NEXT),
+            )
+        }
+        PillButton(
+            label = "Replay",
+            icon = ShiftIcon.Restart,
+            onClick = onReplay,
+            style = style,
+            focusRequester = replay,
+            onDirection = { direction ->
+                when (direction) {
+                    Direction.Left -> if (hasNext) next.requestFocus()
+                    Direction.Right -> levels.requestFocus()
+                    else -> Unit
+                }
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.REPLAY),
+        )
+        PillButton(
+            label = "Levels",
+            icon = ShiftIcon.Home,
+            onClick = onLevels,
+            style = style,
+            focusRequester = levels,
+            onDirection = { direction ->
+                if (direction == Direction.Left) replay.requestFocus()
+                true
+            },
+            modifier = Modifier.testTag(ResultsTags.LEVELS),
+        )
     }
 }

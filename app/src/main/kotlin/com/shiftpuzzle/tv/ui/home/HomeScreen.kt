@@ -29,6 +29,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.shiftpuzzle.tv.ui.bonus.GOLD_FILLED
+import com.shiftpuzzle.tv.domain.BonusConfig
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.domain.DailyChallenge
 import com.shiftpuzzle.tv.domain.DailyRecord
@@ -63,6 +69,7 @@ object HomeTags {
     const val PROGRESS = "home-progress"
     const val SETTINGS = "home-settings"
     const val DAILY = "home-daily"
+    const val GOLD_CHIP = "home-gold-chip"
     const val TOAST = "home-toast"
 }
 
@@ -160,6 +167,7 @@ fun HomeScreen(
                 ShiftLogo(textSize = ShiftType.LogoSmall.fontSize)
                 Box(Modifier.weight(1f))
                 Chip("★ ${progress.totalStars} / ${LevelCatalog.LEVEL_COUNT * 3}")
+                GoldChip(progress.goldStarTotal)
                 Chip(
                     if (progress.campaignComplete) "Campaign complete"
                     else "${progress.solvedCount} of ${LevelCatalog.LEVEL_COUNT} levels",
@@ -246,6 +254,23 @@ private fun Chip(text: String) {
         text,
         style = ShiftType.Caption.copy(color = ShiftColors.OnBackground),
         modifier = Modifier
+            .background(ShiftColors.Raised, ShiftShapes.Pill)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+/** "✦ n / 15": the gold-star total, the glyph in gold (the v1.2 spec §3.7). Read aloud as a sentence. */
+@Composable
+private fun GoldChip(total: Int) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = ShiftColors.Gold)) { append(GOLD_FILLED) }
+            append(" $total / ${BonusConfig.MAX_GOLD_STARS}")
+        },
+        style = ShiftType.Caption.copy(color = ShiftColors.OnBackground),
+        modifier = Modifier
+            .testTag(HomeTags.GOLD_CHIP)
+            .semantics { contentDescription = "$total of ${BonusConfig.MAX_GOLD_STARS} gold stars" }
             .background(ShiftColors.Raised, ShiftShapes.Pill)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )

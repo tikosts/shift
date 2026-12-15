@@ -25,7 +25,24 @@ data class ScreenColors(
 val LocalScreenColors = compositionLocalOf { ScreenColors.Neutral }
 
 /** The decoration drawn behind a themed screen; denser with each tier (the v1.1 spec §3). */
-enum class TierPattern { SoftCircles, DotGrid, DotsAndDiagonals, LineGrid, CrossingLines }
+enum class TierPattern { SoftCircles, DotGrid, DotsAndDiagonals, LineGrid, CrossingLines, GoldBonus }
+
+/**
+ * What a themed screen shows right now: its colours, decoration and the decoration's opacity. [id] says which
+ * theme it is (a tier, or the gold bonus), so a screen crossfades only when the theme really changes.
+ */
+@Immutable
+data class ScreenTheme(val id: Any, val colors: ScreenColors, val pattern: TierPattern, val opacity: Float) {
+    companion object {
+        /** The gold bonus look (the v1.2 spec §2): warm brown ink, a gold accent and a 12 % gold pattern. */
+        val Bonus = ScreenTheme(
+            id = "gold-bonus",
+            colors = ScreenColors(Color(0xFF1A1508), Color(0xFF272010), Color(0xFF352B16), ShiftColors.Gold),
+            pattern = TierPattern.GoldBonus,
+            opacity = 0.12f,
+        )
+    }
+}
 
 /**
  * One look per difficulty tier (the v1.1 spec §2): tinted background, surface and raised colours, the tier
@@ -49,6 +66,9 @@ data class TierTheme(
         val position = if (span == 0) 0f else ((level - levels.first).toFloat() / span).coerceIn(0f, 1f)
         return baseOpacity + OPACITY_RAMP * position
     }
+
+    /** This tier as a screen theme at [level], with the ramped pattern opacity. */
+    fun screenTheme(level: Int): ScreenTheme = ScreenTheme(tier, colors, pattern, opacityAt(level))
 
     companion object {
         const val OPACITY_RAMP = 0.025f

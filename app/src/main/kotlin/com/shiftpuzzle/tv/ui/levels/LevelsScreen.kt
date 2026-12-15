@@ -1,6 +1,12 @@
 package com.shiftpuzzle.tv.ui.levels
 
 import androidx.activity.compose.BackHandler
+import com.shiftpuzzle.tv.ui.theme.LocalMotionSpec
+import com.shiftpuzzle.tv.model.MotionMode
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,14 +34,23 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.shiftpuzzle.tv.domain.BonusConfig
+import com.shiftpuzzle.tv.domain.BonusSpec
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.LevelsPath
+import com.shiftpuzzle.tv.domain.PathItem
 import com.shiftpuzzle.tv.domain.PlayerProgress
 import com.shiftpuzzle.tv.domain.formatElapsed
 import com.shiftpuzzle.tv.model.Tier
 import com.shiftpuzzle.tv.ui.board.drawOutsideRing
+import com.shiftpuzzle.tv.ui.bonus.GOLD_FILLED
+import com.shiftpuzzle.tv.ui.bonus.bonusDetailTitle
+import com.shiftpuzzle.tv.ui.bonus.bonusLockedToast
+import com.shiftpuzzle.tv.ui.bonus.bonusNodeLabel
+import com.shiftpuzzle.tv.ui.bonus.bonusStatusText
 import com.shiftpuzzle.tv.ui.components.FocusCard
 import com.shiftpuzzle.tv.ui.components.HintRow
 import com.shiftpuzzle.tv.ui.components.ToastPill
@@ -46,7 +61,9 @@ import com.shiftpuzzle.tv.ui.theme.ShiftDimens
 import com.shiftpuzzle.tv.ui.theme.ShiftShapes
 import com.shiftpuzzle.tv.ui.theme.ShiftType
 import com.shiftpuzzle.tv.ui.theme.LocalScreenColors
-import com.shiftpuzzle.tv.ui.theme.TierScreen
+import com.shiftpuzzle.tv.ui.theme.ScreenTheme
+import com.shiftpuzzle.tv.ui.theme.ThemedScreen
+import com.shiftpuzzle.tv.ui.theme.TierTheme
 import com.shiftpuzzle.tv.ui.theme.tierColor
 import kotlinx.coroutines.delay
 
@@ -56,6 +73,7 @@ object LevelsTags {
     const val DETAIL = "levels-detail"
     const val TOAST = "levels-toast"
     fun node(level: Int) = "level-node-$level"
+    fun bonusNode(number: Int) = "bonus-node-$number"
 }
 
 /** The status line of the detail card under the path (the design spec §4.4). */
@@ -90,17 +108,29 @@ fun lockedToast(level: Int) = "Solve Level ${level - 1} to unlock Level $level"
 @Composable
 fun LevelsScreen(
     progress: PlayerProgress,
-    initialLevel: Int,
+    initialItem: PathItem,
     onFocusLevel: (Int) -> Unit,
     onPlay: (Int) -> Unit,
+    onPlayBonus: (Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A message to show as the screen opens, e.g. "Bonus attempt ended". */
+    initialToast: String? = null,
     /** False while a dialog is over the screen; focus returns to the path when it becomes true again. */
     active: Boolean = true,
 ) {
     BackHandler(enabled = active, onBack = onBack)
-    var level by remember { mutableIntStateOf(initialLevel.coerceIn(1, LevelCatalog.LEVEL_COUNT)) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var item by remember {
+        mutableStateOf(
+            when (initialItem) {
+                is PathItem.Level -> PathItem.Level(initialItem.number.coerceIn(1, LevelCatalog.LEVEL_COUNT))
+                is PathItem.Bonus -> PathItem.Bonus(initialItem.number.coerceIn(1, BonusConfig.COUNT))
+            },
+        )
+    }
+    var toast by remember { mutableStateOf(initialToast) }
+    // Bumped on OK over a locked bonus so its node wobbles again each time.
+    var wobble by remember { mutableIntStateOf(0) }
     val requester = remember { FocusRequester() }
     LaunchedEffect(active) { if (active) requester.requestFocus() }
     LaunchedEffect(toast) {
@@ -110,10 +140,14 @@ fun LevelsScreen(
         }
     }
 
-    val page = LevelsPath.page(level)
-    val spec = LevelCatalog.level(level)!!
-    // The screen wears the theme of the focused level's tier and crossfades when focus crosses into another tier.
-    TierScreen(level, modifier.testTag(LevelsTags.SCREEN)) {
+    val page = LevelsPath.page(item)
+    // The screen wears the theme of the focused stop: its tier, or the gold bonus look. It crossfades when focus
+    // crosses into another tier or onto or off a bonus node.
+    val theme = when (val focused = item) {
+        is PathItem.Level -> TierTheme.forLevel(focused.number).screenTheme(focused.number)
+        is PathItem.Bonus -> ScreenTheme.Bonus
+    }
+    ThemedScreen(theme, modifier.testTag(LevelsTags.SCREEN)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -125,24 +159,40 @@ fun LevelsScreen(
             // The path is a single focus target.
             FocusCard(
                 onClick = {
-                    if (progress.isUnlocked(level)) onPlay(level) else toast = lockedToast(level)
+                    when (val focused = item) {
+                        is PathItem.Level ->
+                            if (progress.isUnlocked(focused.number)) onPlay(focused.number) else toast = lockedToast(focused.number)
+                        is PathItem.Bonus ->
+                            if (progress.isBonusUnlocked(focused.number)) {
+                                onPlayBonus(focused.number)
+                            } else {
+                                wobble++
+                                toast = bonusLockedToast(BonusConfig.of(focused.number))
+                            }
+                    }
                 },
                 cornerRadius = 0.dp,
                 showRing = false,
                 focusRequester = requester,
                 onDirection = { direction ->
-                    val next = LevelsPath.move(level, direction)
-                    if (next != level) {
-                        level = next
-                        onFocusLevel(next)
+                    val next = LevelsPath.move(item, direction)
+                    if (next != item) {
+                        item = next
+                        (next as? PathItem.Level)?.let { onFocusLevel(it.number) }
                     }
                     true
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth().testTag(LevelsTags.PATH),
             ) { pathFocused ->
-                Path(progress, page, level, pathFocused)
+                Path(progress, page, item, pathFocused, wobble)
             }
-            Detail(level, spec.tier, progress, LevelCatalog.level(level)!!.let { progress.threeStarLimit(it.initialDistance) })
+            when (val focused = item) {
+                is PathItem.Level -> {
+                    val spec = LevelCatalog.level(focused.number)!!
+                    Detail(focused.number, spec.tier, progress, progress.threeStarLimit(spec.initialDistance))
+                }
+                is PathItem.Bonus -> BonusDetail(BonusConfig.of(focused.number), progress)
+            }
             HintRow(listOf("◀ ▶" to "Walk the path", "▲ ▼" to "Jump chapter", "OK" to "Play", "BACK" to "Home"))
         }
         toast?.let { ToastPill(it, Modifier.testTag(LevelsTags.TOAST)) }
@@ -213,8 +263,11 @@ private fun ChapterBanners(progress: PlayerProgress, page: Int) {
 }
 
 @Composable
-private fun Path(progress: PlayerProgress, page: Int, focusedLevel: Int, pathFocused: Boolean) {
-    val levels = LevelsPath.pageLevels(page).toList()
+private fun Path(progress: PlayerProgress, page: Int, focused: PathItem, pathFocused: Boolean, wobble: Int) {
+    val stops = LevelsPath.pageItems(page)
+    // A page with a bonus or two has 11 or 12 nodes: smaller nodes and a tighter gap keep the row on screen.
+    val compact = stops.size > LevelsPath.PAGE_SIZE
+    val nodeSize = if (compact) ShiftDimens.LevelNodeCompact else ShiftDimens.LevelNode
     val line = ShiftColors.EmptyHairline
     Box(
         modifier = Modifier
@@ -231,22 +284,40 @@ private fun Path(progress: PlayerProgress, page: Int, focusedLevel: Int, pathFoc
                 )
             },
     ) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            levels.forEachIndexed { index, number ->
-                Node(
-                    level = number,
-                    progress = progress,
-                    focused = pathFocused && number == focusedLevel,
-                    selectedWhenBlurred = number == focusedLevel,
-                    zigzagUp = index % 2 == 0,
-                )
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = if (compact) {
+                Arrangement.spacedBy(ShiftDimens.LevelNodeGapCompact, Alignment.CenterHorizontally)
+            } else {
+                Arrangement.SpaceEvenly
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            stops.forEachIndexed { index, stop ->
+                when (stop) {
+                    is PathItem.Level -> Node(
+                        level = stop.number,
+                        progress = progress,
+                        focused = pathFocused && stop == focused,
+                        size = nodeSize,
+                        zigzagUp = index % 2 == 0,
+                    )
+                    is PathItem.Bonus -> BonusNode(
+                        number = stop.number,
+                        progress = progress,
+                        focused = pathFocused && stop == focused,
+                        size = nodeSize,
+                        zigzagUp = index % 2 == 0,
+                        wobble = if (stop == focused) wobble else 0,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, selectedWhenBlurred: Boolean, zigzagUp: Boolean) {
+private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, size: Dp, zigzagUp: Boolean) {
     val unlocked = progress.isUnlocked(level)
     val record = progress.record(level)
     val tier = Tier.of(level)
@@ -266,7 +337,7 @@ private fun Node(level: Int, progress: PlayerProgress, focused: Boolean, selecte
     ) {
         Box(
             modifier = Modifier
-                .size(ShiftDimens.LevelNode)
+                .size(size)
                 .drawBehind {
                     if (focused) {
                         drawOutsideRing(
@@ -335,6 +406,127 @@ private fun Detail(level: Int, tier: Tier, progress: PlayerProgress, threeStarLi
             style = ShiftType.ButtonSmall.copy(color = if (unlocked) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted),
             modifier = Modifier
                 .background(if (unlocked) ShiftColors.Focus else LocalScreenColors.current.raised, ShiftShapes.Pill)
+                .padding(horizontal = 17.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * The round gold node after a chapter (the v1.2 spec §3.1). Round, not square, so it reads as different from a
+ * level without relying on colour; a ✦ glyph; a soft gold halo. Locked: surface fill with a gold hairline and a
+ * muted glyph. A locked bonus wobbles when OK is pressed (not with reduced motion or animations off).
+ */
+@Composable
+private fun BonusNode(number: Int, progress: PlayerProgress, focused: Boolean, size: Dp, zigzagUp: Boolean, wobble: Int) {
+    val unlocked = progress.isBonusUnlocked(number)
+    val record = progress.bonus(number)
+    val screen = LocalScreenColors.current
+    val offset = if (zigzagUp) -ShiftDimens.LevelNodeZigzag else ShiftDimens.LevelNodeZigzag
+    val motion = LocalMotionSpec.current
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(wobble) {
+        if (wobble > 0 && !unlocked && motion.mode == MotionMode.Full) {
+            for (angle in WOBBLE_ANGLES) rotation.animateTo(angle, tween(WOBBLE_STEP_MS))
+        }
+    }
+    Column(
+        modifier = Modifier
+            .offset(y = offset)
+            .testTag(LevelsTags.bonusNode(number))
+            .graphicsLayer {
+                val s = if (focused) ShiftDimens.NODE_FOCUS_SCALE else 1f
+                scaleX = s
+                scaleY = s
+                rotationZ = rotation.value
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(ShiftDimens.LevelNodeLabelGap),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .drawBehind {
+                    val radius = size.toPx() / 2f
+                    if (focused) {
+                        drawOutsideRing(
+                            cornerRadius = size / 2,
+                            gap = ShiftDimens.NodeRingGap,
+                            width = ShiftDimens.NodeRingWidth,
+                            color = ShiftColors.Focus,
+                            gapColor = screen.background,
+                        )
+                    } else if (unlocked) {
+                        // The halo: a soft gold ring hugging the node, 22 % gold.
+                        drawCircle(
+                            ShiftColors.Gold.copy(alpha = HALO_ALPHA),
+                            radius + ShiftDimens.BonusHaloWidth.toPx(),
+                        )
+                    }
+                }
+                .background(if (unlocked) ShiftColors.Gold else screen.surface, CircleShape)
+                .then(
+                    if (unlocked) Modifier else Modifier.border(ShiftDimens.BonusLockedHairline, ShiftColors.Gold, CircleShape),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                GOLD_FILLED,
+                style = ShiftType.StatValueSmall.copy(color = if (unlocked) ShiftColors.OnColor else ShiftColors.Muted),
+            )
+        }
+        Text(
+            bonusNodeLabel(number, progress),
+            style = ShiftType.Caption.copy(
+                color = when {
+                    record != null -> ShiftColors.Gold
+                    unlocked -> ShiftColors.OnBackground
+                    else -> ShiftColors.Muted
+                },
+            ),
+        )
+    }
+}
+
+private const val HALO_ALPHA = 0.22f
+private const val WOBBLE_STEP_MS = 55
+private val WOBBLE_ANGLES = listOf(-7f, 7f, -5f, 5f, -2f, 0f)
+
+/** The card under the path while a bonus is focused. */
+@Composable
+private fun BonusDetail(spec: BonusSpec, progress: PlayerProgress) {
+    val unlocked = progress.isBonusUnlocked(spec.number)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(LevelsTags.DETAIL)
+            .background(LocalScreenColors.current.surface, ShiftShapes.Card)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier
+                .size(ShiftDimens.LevelDetailSquare)
+                .background(if (unlocked) ShiftColors.Gold else LocalScreenColors.current.raised, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                GOLD_FILLED,
+                style = ShiftType.CardTitle.copy(color = if (unlocked) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(bonusDetailTitle(spec), style = ShiftType.CardTitleSmall)
+            Text(
+                bonusStatusText(spec, progress),
+                style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted),
+            )
+        }
+        Text(
+            if (unlocked) "OK · Play" else "Locked",
+            style = ShiftType.ButtonSmall.copy(color = if (unlocked) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted),
+            modifier = Modifier
+                .background(if (unlocked) ShiftColors.Gold else LocalScreenColors.current.raised, ShiftShapes.Pill)
                 .padding(horizontal = 17.dp, vertical = 8.dp),
         )
     }

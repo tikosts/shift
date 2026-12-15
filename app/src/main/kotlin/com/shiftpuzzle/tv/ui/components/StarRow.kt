@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,7 +42,13 @@ const val STAR_ROW_TAG = "star-row"
  * animations off), as on the Results screen.
  */
 @Composable
-fun StarRow(filled: Int, modifier: Modifier = Modifier, animate: Boolean = false) {
+fun StarRow(
+    filled: Int,
+    modifier: Modifier = Modifier,
+    animate: Boolean = false,
+    /** The fill of an earned star: sun on tier results, ink on the gold bonus results. */
+    earnedColor: Color = ShiftColors.Star,
+) {
     val motion = LocalMotionSpec.current
     Row(
         modifier = modifier
@@ -58,13 +65,14 @@ fun StarRow(filled: Int, modifier: Modifier = Modifier, animate: Boolean = false
                 delayMillis = if (animate) index * motion.starStaggerMs else 0,
                 motion = motion,
                 animate = animate,
+                earnedColor = earnedColor,
             )
         }
     }
 }
 
 @Composable
-private fun PoppingStar(filled: Boolean, side: Dp, delayMillis: Int, motion: MotionSpec, animate: Boolean) {
+private fun PoppingStar(filled: Boolean, side: Dp, delayMillis: Int, motion: MotionSpec, animate: Boolean, earnedColor: Color) {
     val pops = animate && motion.starPopMs > 0
     val scale = remember { Animatable(if (pops && motion.starPopScale) 0.4f else 1f) }
     val alpha = remember { Animatable(if (pops) 0f else 1f) }
@@ -96,11 +104,11 @@ private fun PoppingStar(filled: Boolean, side: Dp, delayMillis: Int, motion: Mot
                 this.alpha = alpha.value
             },
     ) {
-        drawStar(filled)
+        drawStar(filled, earnedColor)
     }
 }
 
-private fun DrawScope.drawStar(filled: Boolean) {
+private fun DrawScope.drawStar(filled: Boolean, earnedColor: Color) {
     val stroke = 1.6.dp.toPx()
     val outer = size.minDimension / 2f - stroke
     val inner = outer * 0.46f
@@ -114,6 +122,6 @@ private fun DrawScope.drawStar(filled: Boolean) {
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-    drawPath(path, if (filled) ShiftColors.Star else ShiftColors.OnColor.copy(alpha = ShiftAlpha.STAR_OFF_FILL))
+    drawPath(path, if (filled) earnedColor else ShiftColors.OnColor.copy(alpha = ShiftAlpha.STAR_OFF_FILL))
     drawPath(path, ShiftColors.OnColor, style = Stroke(width = stroke, join = androidx.compose.ui.graphics.StrokeJoin.Round))
 }

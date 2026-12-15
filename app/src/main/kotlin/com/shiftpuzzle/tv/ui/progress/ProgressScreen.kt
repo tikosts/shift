@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.shiftpuzzle.tv.domain.BonusConfig
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.PlayerProgress
@@ -42,6 +43,13 @@ object ProgressTags {
     const val SCREEN = "progress-screen"
     const val EMPTY = "progress-empty"
     const val BACK = "progress-back"
+    const val GOLD_TILE = "progress-gold-tile"
+}
+
+/** "of 15 · 2 bonuses": the gold-star tile's caption (the v1.2 spec §3.7). */
+fun goldTileCaption(progress: PlayerProgress): String {
+    val played = progress.bonusesPlayed
+    return "of ${BonusConfig.MAX_GOLD_STARS} · $played ${if (played == 1) "bonus" else "bonuses"}"
 }
 
 /** "1,234 moves" with a thousands separator. */
@@ -99,6 +107,10 @@ fun ProgressScreen(
                     "Play time", formatPlayTime(progress.totals.timeMillis),
                     movesTotalText(progress.totals.moves),
                     ShiftColors.Row4Sky, Modifier.weight(1f),
+                )
+                StatTile(
+                    "Gold stars", "${progress.goldStarTotal}", goldTileCaption(progress),
+                    ShiftColors.Gold, Modifier.weight(1f).testTag(ProgressTags.GOLD_TILE),
                 )
             }
             Column(

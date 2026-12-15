@@ -39,6 +39,9 @@ object ShiftColors {
     val Daily = Color(0xFFFF8A3D)
     val Campaign = Color(0xFF7D8BFF)
 
+    /** The gold bonus accent (the v1.2 spec §2): nodes, chips and the bonus results background. */
+    val Gold = Color(0xFFF5C04A)
+
     val TierBeginner = Color(0xFF43D6A1)
     val TierEasy = Color(0xFF5CB8FF)
     val TierNormal = Color(0xFFA98CFF)

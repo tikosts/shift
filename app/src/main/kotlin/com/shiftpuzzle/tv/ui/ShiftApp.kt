@@ -26,6 +26,13 @@ import com.shiftpuzzle.tv.data.SettingsRepository
 import com.shiftpuzzle.tv.data.StoreRead
 import com.shiftpuzzle.tv.domain.LevelCatalog
 import com.shiftpuzzle.tv.domain.BonusResult
+import com.shiftpuzzle.tv.ui.game.BonusResultsScreen
+import com.shiftpuzzle.tv.ui.bonus.BonusFailScreen
+import com.shiftpuzzle.tv.ui.bonus.BonusFailInfo
+import com.shiftpuzzle.tv.ui.bonus.BonusChapterCard
+import com.shiftpuzzle.tv.model.Tier
+import com.shiftpuzzle.tv.domain.PathItem
+import com.shiftpuzzle.tv.domain.BonusConfig
 import com.shiftpuzzle.tv.domain.DailyResult
 import com.shiftpuzzle.tv.domain.LevelResult
 import com.shiftpuzzle.tv.domain.SolveResult
@@ -63,8 +70,11 @@ import java.time.ZoneOffset
 private sealed interface AppScreen {
     data class Home(val focus: HomeFocus = HomeFocus.Primary) : AppScreen
 
-    /** [focusLevel] is the level the path should highlight when it opens. */
-    data class Levels(val focusLevel: Int) : AppScreen
+    /**
+     * [focusLevel] is the level the path should highlight when it opens, or [focusBonus] the gold bonus node
+     * instead. [toast] is shown as it opens ("Bonus attempt ended").
+     */
+    data class Levels(val focusLevel: Int, val focusBonus: Int? = null, val toast: String? = null) : AppScreen
     data object Daily : AppScreen
     data class Settings(val item: SettingsItem = SettingsItem.SoundEffects) : AppScreen
     data object Welcome : AppScreen
@@ -80,11 +90,18 @@ private sealed interface AppScreen {
     /** The chapter card shown before a fresh campaign level. */
     data class Chapter(val level: Int, val attempt: Int = 0) : AppScreen
     data object CampaignComplete : AppScreen
+
+    /** The gold card before a bonus attempt; [attempt] changes on Try again and Replay. */
+    data class BonusChapter(val number: Int, val attempt: Int = 0) : AppScreen
+
+    /** Mission not complete: the countdown ended. */
+    data class BonusFail(val info: BonusFailInfo, val attempt: Int) : AppScreen
 }
 
 /** A pending "Start …?" because another game is unfinished (the design spec §7). */
 private data class StartGuard(val mode: GameMode, val unfinished: ContinueInfo)
 
+private const val BONUS_ENDED_TOAST = "Bonus attempt ended"
 private const val SOON_TOAST = "Coming in a later update"
 private const val TOAST_MS = 2_200L
 
@@ -107,7 +124,7 @@ fun ShiftApp(
         mutableStateOf(if (settings.settings.value.welcomeSeen) AppScreen.Home() else AppScreen.Welcome)
     }
     // The board, and the chapter card that opens it, play the game track; its pause sheet and dialogs stay on it.
-    val inGame = screen is AppScreen.Playing || screen is AppScreen.Chapter
+    val inGame = screen is AppScreen.Playing || screen is AppScreen.Chapter || screen is AppScreen.BonusChapter
     var gamePaused by remember { mutableStateOf(false) }
     LaunchedEffect(inGame, gamePaused) {
         onMusicScene(
@@ -199,12 +216,15 @@ fun ShiftApp(
                 }
                 is AppScreen.Levels -> LevelsScreen(
                     progress = progress,
-                    initialLevel = current.focusLevel,
+                    initialItem = current.focusBonus?.let { PathItem.Bonus(it) } ?: PathItem.Level(current.focusLevel),
+                    initialToast = current.toast,
                     onFocusLevel = { },
                     onPlay = { level ->
                         screen = AppScreen.Levels(level) // coming back lands on the level that was played
                         start(GameMode.Campaign(level))
                     },
+                    // A bonus never touches the saved game, so it needs no "discard your unfinished game?" guard.
+                    onPlayBonus = { number -> screen = AppScreen.BonusChapter(number) },
                     onBack = { screen = AppScreen.Home(HomeFocus.Levels) },
                     active = guard == null,
                 )
@@ -264,11 +284,26 @@ fun ShiftApp(
                     onSolved = { screen = AppScreen.Results(it, current.attempt) },
                     onExit = { screen = AppScreen.Home() },
                     onPausedChange = { gamePaused = it },
+                    onBonusLeave = {
+                        val number = (current.mode as? GameMode.Bonus)?.number ?: 1
+                        screen = AppScreen.Levels(1, focusBonus = number, toast = BONUS_ENDED_TOAST)
+                    },
+                    onTimeUp = { info -> screen = AppScreen.BonusFail(info, current.attempt) },
                 )
                 is AppScreen.Chapter -> ChapterCard(
                     level = current.level,
                     onDone = { screen = AppScreen.Playing(GameMode.Campaign(current.level), current.attempt) },
                     onBack = { screen = AppScreen.Levels(current.level) },
+                )
+                is AppScreen.BonusChapter -> BonusChapterCard(
+                    number = current.number,
+                    onDone = { screen = AppScreen.Playing(GameMode.Bonus(current.number), current.attempt) },
+                    onBack = { screen = AppScreen.Levels(1, focusBonus = current.number) },
+                )
+                is AppScreen.BonusFail -> BonusFailScreen(
+                    info = current.info,
+                    onTryAgain = { screen = AppScreen.BonusChapter(current.info.number, current.attempt + 1) },
+                    onLevels = { screen = AppScreen.Levels(1, focusBonus = current.info.number) },
                 )
                 AppScreen.CampaignComplete -> CampaignCompleteScreen(
                     progress = progress,
@@ -286,6 +321,7 @@ fun ShiftApp(
                         onReplay = { screen = begin(GameMode.Campaign(result.level), current.attempt + 1) },
                         onLevels = { screen = AppScreen.Levels(result.level) },
                         onCampaignComplete = { screen = AppScreen.CampaignComplete },
+                        onPlayBonus = { number -> screen = AppScreen.BonusChapter(number) },
                     )
                     is DailyResult -> DailyResultsScreen(
                         result = result,
@@ -293,7 +329,16 @@ fun ShiftApp(
                         onReplay = { screen = AppScreen.Playing(GameMode.Daily(result.date), current.attempt + 1) },
                         onBack = { screen = AppScreen.Daily },
                     )
-                    is BonusResult -> Unit // no entry point to a bonus until the UI milestone
+                    is BonusResult -> BonusResultsScreen(
+                        result = result,
+                        // The first level of the next tier; asks first if another game is unfinished, like any start.
+                        onNextChapter = {
+                            val next = BonusConfig.of(result.number).after.ordinal + 1
+                            Tier.entries.getOrNull(next)?.let { start(GameMode.Campaign(it.levels.first)) }
+                        },
+                        onReplay = { screen = AppScreen.BonusChapter(result.number, current.attempt + 1) },
+                        onLevels = { screen = AppScreen.Levels(1, focusBonus = result.number) },
+                    )
                 }
             }
         }

@@ -34,7 +34,15 @@ fun tierCrossfadeMillis(mode: MotionMode): Int = when (mode) {
  */
 @Composable
 fun TierScreen(level: Int, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val theme = TierTheme.forLevel(level)
+    ThemedScreen(TierTheme.forLevel(level).screenTheme(level), modifier, content)
+}
+
+/**
+ * A screen in any [theme]: a tier's, or the gold bonus ([ScreenTheme.Bonus]). When the theme changes (the Levels
+ * path moving onto or off a bonus node) colours and pattern crossfade; only drawing and colours change.
+ */
+@Composable
+fun ThemedScreen(theme: ScreenTheme, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val millis = tierCrossfadeMillis(LocalMotionSpec.current.mode)
     fun <T> spec() = if (millis > 0) tween<T>(millis) else snap()
 
@@ -42,15 +50,15 @@ fun TierScreen(level: Int, modifier: Modifier = Modifier, content: @Composable B
     val surface by animateColorAsState(theme.colors.surface, spec(), label = "tier-surface")
     val raised by animateColorAsState(theme.colors.raised, spec(), label = "tier-raised")
     val accent by animateColorAsState(theme.colors.accent, spec(), label = "tier-accent")
-    val opacity by animateFloatAsState(theme.opacityAt(level), spec(), label = "tier-opacity")
+    val opacity by animateFloatAsState(theme.opacity, spec(), label = "tier-opacity")
 
-    // The tier that was showing, kept while the new one fades in.
-    var previous by remember { mutableStateOf<TierTheme?>(null) }
+    // The theme that was showing, kept while the new one fades in.
+    var previous by remember { mutableStateOf<ScreenTheme?>(null) }
     var previousOpacity by remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(theme) }
     val progress = remember { Animatable(1f) }
-    LaunchedEffect(theme.tier) {
-        if (theme.tier != shown.tier) {
+    LaunchedEffect(theme.id) {
+        if (theme.id != shown.id) {
             previous = shown
             previousOpacity = opacity
             shown = theme
@@ -60,9 +68,9 @@ fun TierScreen(level: Int, modifier: Modifier = Modifier, content: @Composable B
         }
     }
 
-    // In the frame where the tier has just changed, before the effect above starts the fade, the old pattern is
+    // In the frame where the theme has just changed, before the effect above starts the fade, the old pattern is
     // still the one on screen and the new one has not appeared yet.
-    val pending = shown.tier != theme.tier
+    val pending = shown.id != theme.id
     val outgoing = previous ?: shown.takeIf { pending }
     val outgoingAlpha = if (previous != null) previousOpacity * (1f - progress.value) else opacity
     val incomingFactor = if (pending) 0f else if (previous != null) progress.value else 1f

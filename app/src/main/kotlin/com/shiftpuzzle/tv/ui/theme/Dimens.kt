@@ -44,6 +44,13 @@ object ShiftDimens {
 
     // Level path
     val LevelNode = 66.dp
+
+    /** Nodes shrink on a page of 11 or 12 nodes (a bonus or two on it) so the row still fits. */
+    val LevelNodeCompact = 58.dp
+    val LevelNodeGap = 10.dp
+    val LevelNodeGapCompact = 7.dp
+    val BonusHaloWidth = 3.dp
+    val BonusLockedHairline = 1.5.dp
     val LevelNodeZigzag = 21.dp
     val NodeRingGap = 3.5.dp
     val NodeRingWidth = 3.dp

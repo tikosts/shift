@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * paint alpha. The cache is rebuilt only when the size, density, tier or accent changes. Soft circles are three
  * circles and are drawn directly.
  */
-fun Modifier.tierPattern(theme: TierTheme, opacity: () -> Float): Modifier = drawWithCache {
+fun Modifier.tierPattern(theme: ScreenTheme, opacity: () -> Float): Modifier = drawWithCache {
     val accent = theme.colors.accent
     val u = density
     val fills: List<ShaderBrush> = when (theme.pattern) {
@@ -38,6 +38,10 @@ fun Modifier.tierPattern(theme: TierTheme, opacity: () -> Float): Modifier = dra
         TierPattern.CrossingLines -> listOf(
             gridTile(u, accent, spacing = 14f),
             diagonalTile(u, accent, perpendicular = 28f, both = true),
+        )
+        TierPattern.GoldBonus -> listOf(
+            bonusDotsTile(u, accent),
+            diagonalTile(u, accent, perpendicular = 48f, both = false, mirrored = true, widthDp = 1f),
         )
     }
     val circles = theme.pattern == TierPattern.SoftCircles
@@ -96,19 +100,40 @@ private fun DrawScope.drawGridLines(color: Color, step: Float, side: Float, u: F
  * repeating gradient). Along an axis the period is perpendicular x sqrt(2); a tile holds four periods, so it
  * repeats without a seam. [both] adds the opposite diagonal.
  */
-private fun diagonalTile(u: Float, color: Color, perpendicular: Float, both: Boolean): ShaderBrush {
+private fun diagonalTile(
+    u: Float,
+    color: Color,
+    perpendicular: Float,
+    both: Boolean,
+    mirrored: Boolean = false,
+    widthDp: Float = 1.2f,
+): ShaderBrush {
     val side = px(perpendicular * SQRT2 * 4f, u)
     val period = side / 4f
-    val width = 1.2f * u
+    val width = widthDp * u
     return renderTile(side) {
         for (k in -4..4) {
             val x = k * period
-            drawLine(color, Offset(x, 0f), Offset(x + side, side.toFloat()), width, StrokeCap.Butt)
-            if (both) {
+            if (!mirrored) drawLine(color, Offset(x, 0f), Offset(x + side, side.toFloat()), width, StrokeCap.Butt)
+            if (both || mirrored) {
                 val mirror = k * period + side
                 drawLine(color, Offset(mirror, 0f), Offset(mirror - side, side.toFloat()), width, StrokeCap.Butt)
             }
         }
+    }
+}
+
+/**
+ * The gold bonus dots (the v1.2 spec §2): small dots (radius 1.7 dp) every 36 dp and larger ones (radius 3 dp)
+ * every 72 dp offset by 18 dp, so a 72 dp tile holds both and repeats without a seam.
+ */
+private fun bonusDotsTile(u: Float, color: Color): ShaderBrush {
+    val side = px(72f, u)
+    return renderTile(side) {
+        for (row in 0..1) for (column in 0..1) {
+            drawCircle(color, 1.7f * u, Offset((18f + 36f * column) * u, (18f + 36f * row) * u))
+        }
+        drawCircle(color, 3f * u, Offset(18f * u, 18f * u))
     }
 }
 

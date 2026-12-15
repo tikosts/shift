@@ -2,6 +2,22 @@ package com.shiftpuzzle.tv.ui.game
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import com.shiftpuzzle.tv.ui.theme.ThemedScreen
+import com.shiftpuzzle.tv.ui.theme.ScreenTheme
+import com.shiftpuzzle.tv.ui.bonus.thresholdText
+import com.shiftpuzzle.tv.ui.bonus.thresholdMillis
+import com.shiftpuzzle.tv.ui.bonus.goldGlyphs
+import com.shiftpuzzle.tv.ui.bonus.GOLD_FILLED
+import com.shiftpuzzle.tv.ui.bonus.BonusFailInfo
+import com.shiftpuzzle.tv.model.MotionMode
+import com.shiftpuzzle.tv.domain.tilesHome
+import com.shiftpuzzle.tv.domain.Countdown
+import com.shiftpuzzle.tv.domain.BonusSpec
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -91,6 +107,9 @@ object GameTags {
 
 private const val TIMER_TICK_MS = 200L
 
+private const val BONUS_WELCOME_BACK_MESSAGE =
+    "Your attempt was paused while SHIFT was away. Nothing was lost; the countdown did not run."
+
 private const val WELCOME_BACK_MESSAGE =
     "Your game was paused while SHIFT was away. Nothing was lost; the timer did not run."
 
@@ -117,6 +136,10 @@ fun GameScreen(
     onPausedChange: (Boolean) -> Unit = {},
     /** Changes on Replay so the same puzzle starts again from a fresh state holder. */
     attempt: Int = 0,
+    /** A gold bonus only: the player confirmed leaving the attempt. */
+    onBonusLeave: () -> Unit = {},
+    /** A gold bonus only: the countdown ended 0.9 s ago with the puzzle unsolved. */
+    onTimeUp: (BonusFailInfo) -> Unit = {},
 ) {
     // One state holder per visit: it is cleared when the screen leaves, so coming back (Continue, Replay,
     // another try at the same level) never meets the state of an earlier visit.
@@ -169,6 +192,18 @@ fun GameScreen(
         }
     }
 
+    // Time's up: the board is already locked and the status line says so; the fail screen follows after 0.9 s.
+    val bonus = vm.bonus
+    LaunchedEffect(gameState.timeUp) {
+        if (gameState.timeUp && bonus != null) {
+            delay(TIME_UP_TO_FAIL_MS)
+            val session = game.board.state.value.session
+            onTimeUp(BonusFailInfo(bonus.number, session.board.tilesHome(), session.moveCount))
+        }
+    }
+    // The pause sheet's Main menu asks first during a bonus: leaving ends the attempt.
+    var askLeave by remember { mutableStateOf(false) }
+
     val clock = gameState.clock
     var elapsedMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(clock) {
@@ -179,14 +214,16 @@ fun GameScreen(
         }
     }
     val timeNote = when {
+        bonus != null -> if (!clock.isRunning && !clock.stopped) "paused" else null
         clock.stopped -> "stopped"
         !clock.started -> "starts on 1st move"
         !clock.isRunning -> "paused"
         else -> null
     }
+    val remainingMs = bonus?.let { Countdown.remainingMillis(it.limitMillis, elapsedMs) }
 
     val session = boardState.session
-    val accent = vm.tier?.let { tierColor(it) } ?: ShiftColors.Daily
+    val accent = if (bonus != null) ShiftColors.Gold else vm.tier?.let { tierColor(it) } ?: ShiftColors.Daily
     val pace = vm.starRules.pace(session.moveCount, session.initialDistance)
     val canUndo = boardState.canUndo()
     val progressState by progress.progress.collectAsStateWithLifecycle()
@@ -197,7 +234,9 @@ fun GameScreen(
         is GameMode.Daily -> progressState.daily(mode.date)?.let {
             "${starGlyphs(it.stars)} ${moveCountText(it.moves)} · ${formatElapsed(it.timeMillis)}"
         }
-        is GameMode.Bonus -> null // the bonus screen arrives with the UI milestone
+        is GameMode.Bonus -> progressState.bonus(mode.number)?.let {
+            "${goldGlyphs(it.bestGoldStars)} best ${formatElapsed(it.bestTimeMillis)}"
+        }
     }
 
     // A campaign level wears its tier's theme; the Daily keeps the neutral look.
@@ -212,12 +251,19 @@ fun GameScreen(
         ) {
             TopBar(
                 title = name,
-                chipLabel = vm.tier?.label ?: "Normal",
+                chipLabel = if (bonus != null) "$GOLD_FILLED Bonus · ${bonus.limitSeconds} s" else vm.tier?.label ?: "Normal",
                 chipColor = accent,
                 tier = vm.tier,
                 moves = session.moveCount,
-                time = formatElapsed(elapsedMs),
+                timeLabel = if (bonus != null) "Left" else "Time",
+                time = if (remainingMs != null) {
+                    formatElapsed(Countdown.displaySeconds(remainingMs) * 1000L)
+                } else {
+                    formatElapsed(elapsedMs)
+                },
                 timeNote = timeNote,
+                urgent = remainingMs != null && !gameState.timeUp && Countdown.isUrgent(remainingMs) && clock.isRunning,
+                pulse = motion.mode == MotionMode.Full,
             )
             Row(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -228,8 +274,12 @@ fun GameScreen(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(ShiftDimens.GameSideGap),
                 ) {
-                    StarPaceCard(pace, motion)
-                    BestCard(bestText, official = mode is GameMode.Daily)
+                    if (bonus != null) {
+                        GoldStarsCard(bonus, elapsedMs)
+                    } else {
+                        StarPaceCard(pace, motion)
+                    }
+                    BestCard(bestText, official = mode is GameMode.Daily, label = bonus == null)
                 }
                 GameBoard(
                     state = boardState,
@@ -252,7 +302,7 @@ fun GameScreen(
                         label = "Undo",
                         icon = ShiftIcon.Undo,
                         hint = if (!boardState.solved && !canUndo) "None" else null,
-                        enabled = canUndo,
+                        enabled = canUndo && !gameState.timeUp,
                         selectSound = false, // Undo has its own cue
                         tag = GameTags.UNDO,
                         onClick = game::undo,
@@ -265,7 +315,7 @@ fun GameScreen(
                         area = GameFocus.Restart,
                         label = "Restart",
                         icon = ShiftIcon.Restart,
-                        enabled = !boardState.solved,
+                        enabled = !boardState.solved && !gameState.timeUp,
                         tag = GameTags.RESTART,
                         onClick = game::requestRestart,
                         requesters = requesters,
@@ -277,7 +327,7 @@ fun GameScreen(
                         area = GameFocus.Pause,
                         label = "Pause",
                         icon = ShiftIcon.Pause,
-                        enabled = !boardState.solved,
+                        enabled = !boardState.solved && !gameState.timeUp,
                         tag = GameTags.PAUSE,
                         onClick = game::pause,
                         requesters = requesters,
@@ -287,24 +337,42 @@ fun GameScreen(
                     )
                 }
             }
-            StatusFooter(statusMessage(focus, boardState))
+            StatusFooter(if (gameState.timeUp) StatusMessage("Time's up", StatusTone.Warning) else statusMessage(focus, boardState))
         }
 
         gameState.toast?.let { ToastPill(it.kind.text()) }
 
         val overlayFade = if (motion.overlayMs > 0) tween<Float>(motion.overlayMs) else snap()
         AnimatedVisibility(
-            visible = gameState.overlay == GameOverlay.Pause,
+            visible = gameState.overlay == GameOverlay.Pause && !askLeave,
             enter = fadeIn(overlayFade),
             exit = fadeOut(overlayFade),
         ) {
             PauseSheet(
                 title = if (gameState.welcomeBack) "Welcome back" else "Paused",
-                message = if (gameState.welcomeBack) WELCOME_BACK_MESSAGE else null,
-                summary = "$name · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}",
+                message = if (gameState.welcomeBack) {
+                    if (bonus != null) BONUS_WELCOME_BACK_MESSAGE else WELCOME_BACK_MESSAGE
+                } else {
+                    null
+                },
+                summary = if (remainingMs != null) {
+                    "$name · ${moveCountText(session.moveCount)} · ${formatElapsed(Countdown.displaySeconds(remainingMs) * 1000L)} left"
+                } else {
+                    "$name · ${moveCountText(session.moveCount)} · ${formatElapsed(elapsedMs)}"
+                },
                 onResume = game::resume,
                 onRestart = game::requestRestart,
-                onMainMenu = onExit,
+                onMainMenu = if (bonus != null) ({ askLeave = true }) else onExit,
+            )
+        }
+        if (askLeave && gameState.overlay == GameOverlay.Pause) {
+            ConfirmDialog(
+                title = "Leave the bonus?",
+                body = "This attempt ends and the countdown stops. You can try again any time from the levels path.",
+                cancelLabel = "Keep playing",
+                confirmLabel = "Leave",
+                onCancel = { askLeave = false },
+                onConfirm = onBonusLeave,
             )
         }
         AnimatedVisibility(
@@ -327,8 +395,12 @@ fun GameScreen(
         ) {
             ConfirmDialog(
                 title = "Restart $name?",
-                body = "The board returns to its starting layout. " +
-                    "Your ${moveCountText(session.moveCount)} and ${formatElapsed(elapsedMs)} will be cleared.",
+                body = if (bonus != null) {
+                    "The board returns to its starting layout and the countdown starts again."
+                } else {
+                    "The board returns to its starting layout. " +
+                        "Your ${moveCountText(session.moveCount)} and ${formatElapsed(elapsedMs)} will be cleared."
+                },
                 cancelLabel = "Cancel",
                 confirmLabel = "Restart",
                 onCancel = game::cancelRestart,
@@ -336,7 +408,9 @@ fun GameScreen(
             )
         }
     }
-    if (campaignLevel != null) {
+    if (bonus != null) {
+        ThemedScreen(ScreenTheme.Bonus, screenModifier, body)
+    } else if (campaignLevel != null) {
         TierScreen(campaignLevel, screenModifier, body)
     } else {
         Box(screenModifier.background(ShiftColors.Background), content = body)
@@ -350,8 +424,11 @@ private fun TopBar(
     chipColor: Color,
     tier: Tier?,
     moves: Int,
+    timeLabel: String,
     time: String,
     timeNote: String?,
+    urgent: Boolean,
+    pulse: Boolean,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(title, style = ShiftType.HeadingSmall)
@@ -365,28 +442,57 @@ private fun TopBar(
         if (tier != null) DifficultyPips(tier, PipStyle.TopBar)
         Spacer(Modifier.weight(1f))
         StatPill(label = "Moves", value = moves.toString(), tag = GameTags.MOVES)
-        StatPill(label = "Time", value = time, note = timeNote, tag = GameTags.TIME)
+        StatPill(label = timeLabel, value = time, note = timeNote, tag = GameTags.TIME, urgent = urgent, pulse = pulse)
     }
 }
 
 @Composable
-private fun StatPill(label: String, value: String, tag: String, note: String? = null) {
+private fun StatPill(
+    label: String,
+    value: String,
+    tag: String,
+    note: String? = null,
+    /** The last ten seconds of a gold bonus: coral fill with dark text, pulsing unless motion is reduced. */
+    urgent: Boolean = false,
+    pulse: Boolean = false,
+) {
+    val scale = if (urgent && pulse) {
+        val transition = rememberInfiniteTransition(label = "urgent-pulse")
+        transition.animateFloat(
+            initialValue = 1f,
+            targetValue = URGENT_PULSE_SCALE,
+            animationSpec = infiniteRepeatable(tween(URGENT_PULSE_HALF_MS), RepeatMode.Reverse),
+            label = "urgent-scale",
+        ).value
+    } else {
+        1f
+    }
+    val labelColor = if (urgent) ShiftColors.OnColor else ShiftColors.OnBackgroundMuted
     Row(
         modifier = Modifier
             .testTag(tag)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .semantics(mergeDescendants = true) {
                 contentDescription = "$label $value" + (note?.let { ", $it" } ?: "")
             }
-            .background(LocalScreenColors.current.surface, ShiftShapes.Pill)
+            .background(if (urgent) ShiftColors.Danger else LocalScreenColors.current.surface, ShiftShapes.Pill)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(label, style = ShiftType.Caption.copy(color = ShiftColors.OnBackgroundMuted))
-        Text(value, style = ShiftType.PillValue)
-        if (note != null) Text(note, style = ShiftType.Caption.copy(color = ShiftColors.OnBackgroundMuted))
+        Text(label, style = ShiftType.Caption.copy(color = labelColor))
+        Text(value, style = if (urgent) ShiftType.PillValue.copy(color = ShiftColors.OnColor) else ShiftType.PillValue)
+        if (note != null) Text(note, style = ShiftType.Caption.copy(color = labelColor))
     }
 }
+
+/** The urgent pulse: 1 s per cycle, up to 1.06 x (the v1.2 spec §3.4). */
+private const val URGENT_PULSE_SCALE = 1.06f
+private const val URGENT_PULSE_HALF_MS = 500
+private const val TIME_UP_TO_FAIL_MS = 900L
 
 @Composable
 private fun StarPaceCard(pace: StarPace, motion: MotionSpec) {
@@ -473,9 +579,56 @@ private fun PaceBar(used: Float, onPace: Boolean, motion: MotionSpec) {
     }
 }
 
+/**
+ * The left card of a gold bonus (the v1.2 spec §3.4): the three gold-star thresholds, each Open (mint) until its
+ * time has passed, then Gone (coral), dimmed and struck through. The words say it too, never colour alone.
+ */
+@Composable
+private fun GoldStarsCard(spec: BonusSpec, elapsedMs: Long) {
+    Column(
+        modifier = Modifier
+            .testTag(GameTags.PACE)
+            .fillMaxWidth()
+            .background(LocalScreenColors.current.surface, ShiftShapes.CardSmall)
+            .padding(horizontal = ShiftDimens.GameCardPaddingHorizontal, vertical = ShiftDimens.GameCardPaddingVertical),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text("Gold stars", style = ShiftType.CaptionSmall.copy(color = ShiftColors.OnBackgroundMuted))
+        for (stars in 3 downTo 1) {
+            val open = elapsedMs <= spec.thresholdMillis(stars)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "${spec.thresholdText(stars).replace(GOLD_FILLED.repeat(stars), "$stars gold stars")}, " +
+                        if (open) "open" else "gone"
+                },
+            ) {
+                Text(
+                    spec.thresholdText(stars),
+                    style = ShiftType.Body.copy(
+                        color = if (open) ShiftColors.Gold else ShiftColors.Muted,
+                        textDecoration = if (open) null else TextDecoration.LineThrough,
+                    ),
+                    softWrap = false,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (open) "Open" else "Gone",
+                    style = ShiftType.CaptionSmall.copy(color = ShiftColors.OnColor),
+                    modifier = Modifier
+                        .background(if (open) ShiftColors.Success else ShiftColors.Danger, ShiftShapes.Pill)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
 /** Best record for a level (stars, moves, time, each the best ever) or the official result of a Daily. */
 @Composable
-private fun BestCard(bestText: String?, official: Boolean) {
+private fun BestCard(bestText: String?, official: Boolean, label: Boolean = true) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -483,10 +636,12 @@ private fun BestCard(bestText: String?, official: Boolean) {
             .padding(horizontal = ShiftDimens.GameCardPaddingHorizontal, vertical = ShiftDimens.GameCardPaddingVertical),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            if (official) "Official ·" else "Best ·",
-            style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted),
-        )
+        if (label) {
+            Text(
+                if (official) "Official ·" else "Best ·",
+                style = ShiftType.BodySmall.copy(color = ShiftColors.OnBackgroundMuted),
+            )
+        }
         Text(bestText ?: "no record yet", style = ShiftType.BodySmall)
     }
 }
