@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.shiftpuzzle.tv.domain.LevelCatalog
+import com.shiftpuzzle.tv.ui.audio.LocalSoundPlayer
+import com.shiftpuzzle.tv.ui.audio.SoundCue
 import com.shiftpuzzle.tv.domain.StarRules
 import com.shiftpuzzle.tv.model.MotionMode
 import com.shiftpuzzle.tv.model.Tier
@@ -78,7 +80,9 @@ fun ChapterCard(level: Int, onDone: () -> Unit, onBack: () -> Unit, modifier: Mo
     val done = rememberUpdatedState(onDone)
     val focus = remember { FocusRequester() }
     var pressed by remember { mutableStateOf(false) }
+    val sound = LocalSoundPlayer.current
     LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(level) { sound.play(SoundCue.Chapter) }
     LaunchedEffect(level) {
         delay(millis)
         done.value()

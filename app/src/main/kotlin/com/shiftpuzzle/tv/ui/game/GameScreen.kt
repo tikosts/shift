@@ -24,6 +24,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.runtime.LaunchedEffect
+import com.shiftpuzzle.tv.ui.audio.LocalSoundPlayer
+import com.shiftpuzzle.tv.ui.audio.toCue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -123,6 +125,8 @@ fun GameScreen(
     val boardState by game.board.state.collectAsStateWithLifecycle()
     val gameState by game.state.collectAsStateWithLifecycle()
     val motion = LocalMotionSpec.current
+    val sound = LocalSoundPlayer.current
+    LaunchedEffect(game) { game.board.events.collect { event -> event.toCue()?.let(sound::play) } }
 
     // Focus: one requester per focus target; `focus` is the one the player was last on, for the status
     // line and to give focus back after an overlay closes.

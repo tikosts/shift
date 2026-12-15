@@ -1,5 +1,8 @@
 package com.shiftpuzzle.tv.ui.game
 
+import com.shiftpuzzle.tv.ui.audio.LocalSoundPlayer
+import com.shiftpuzzle.tv.ui.audio.SoundCue
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +134,8 @@ fun ResultsScreen(
     onCampaignComplete: () -> Unit = {},
 ) {
     BackHandler(onBack = onLevels)
+    val sound = LocalSoundPlayer.current
+    LaunchedEffect(Unit) { if (result.stars == 3) sound.play(SoundCue.ThreeStars) }
     val previous = result.previous
     val view = ResultsView(
         screen = tierColor(result.tier),
