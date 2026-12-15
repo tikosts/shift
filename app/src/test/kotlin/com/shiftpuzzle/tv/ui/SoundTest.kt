@@ -152,8 +152,8 @@ class FocusFeedbackTest {
     fun everyCueHasASoundFile() {
         val raw = java.io.File("src/main/res/raw")
         val names = raw.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
-        listOf("sfx_slide", "sfx_blocked", "sfx_undo", "sfx_solved", "sfx_three_stars", "sfx_chapter", "sfx_tick", "sfx_select")
+        listOf("sfx_slide", "sfx_blocked", "sfx_undo", "sfx_solved", "sfx_three_stars", "sfx_chapter", "sfx_tick", "sfx_select", "sfx_time_up")
             .forEach { assertTrue("missing $it", it in names) }
-        assertEquals(8, SoundCue.entries.size)
+        assertEquals(9, SoundCue.entries.size)
     }
 }

@@ -106,6 +106,7 @@ class AndroidSoundPlayer(private val context: Context) : SoundPlayer {
             SoundCue.Chapter -> R.raw.sfx_chapter
             SoundCue.Tick -> R.raw.sfx_tick
             SoundCue.Select -> R.raw.sfx_select
+            SoundCue.TimeUp -> R.raw.sfx_time_up
         }
     }
 }

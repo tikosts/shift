@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import com.shiftpuzzle.tv.ui.audio.SoundCue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -200,6 +201,7 @@ fun GameScreen(
     val bonus = vm.bonus
     LaunchedEffect(gameState.timeUp) {
         if (gameState.timeUp && bonus != null) {
+            sound.play(SoundCue.TimeUp) // the "oops"
             delay(TIME_UP_TO_FAIL_MS)
             val session = game.board.state.value.session
             onTimeUp(BonusFailInfo(bonus.number, session.board.tilesHome(), session.moveCount))
@@ -545,10 +547,10 @@ private fun BoxScope.UrgentFrame(on: Boolean, pulse: Boolean, fadeIn: Boolean) {
     )
 }
 
-private const val URGENT_FRAME_DEPTH = 0.13f
-private const val URGENT_FRAME_LOW = 0.35f
-private const val URGENT_FRAME_HIGH = 0.75f
-private const val URGENT_FRAME_STEADY = 0.55f
+private const val URGENT_FRAME_DEPTH = 0.065f
+private const val URGENT_FRAME_LOW = 0.22f
+private const val URGENT_FRAME_HIGH = 0.5f
+private const val URGENT_FRAME_STEADY = 0.36f
 
 /** The urgent pulse: 1 s per cycle, up to 1.06 x (the v1.2 spec §3.4). */
 private const val URGENT_PULSE_SCALE = 1.06f

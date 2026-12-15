@@ -7,7 +7,7 @@ import com.shiftpuzzle.tv.domain.AppSettings
 import com.shiftpuzzle.tv.ui.game.BoardEvent
 
 /** A short sound effect. Every cue also has a visual equivalent (the design spec §7, "No audio"). */
-enum class SoundCue { Slide, Blocked, Undo, Solved, ThreeStars, Chapter, Tick, Select }
+enum class SoundCue { Slide, Blocked, Undo, Solved, ThreeStars, Chapter, Tick, Select, TimeUp }
 
 /** The cue for a board event, or null when it is silent (the "Nothing to undo" toast has its own text). */
 fun BoardEvent.toCue(): SoundCue? = when (this) {
