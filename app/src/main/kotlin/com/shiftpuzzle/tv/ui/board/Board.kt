@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -148,6 +149,8 @@ fun ShiftBoard(
     invalid: InvalidPress? = null,
     solved: Boolean = false,
     layoutVersion: Int = 0,
+    /** Share of the usual tile corner radius; the small display boards pass [ShiftShapes.SmallBoardCornerScale]. */
+    cornerScale: Float = 1f,
 ) {
     val motion = LocalMotionSpec.current
     val grid = tileSize * Board.SIZE + gap * (Board.SIZE - 1)
@@ -175,6 +178,7 @@ fun ShiftBoard(
                     EmptySlot(
                         isEmpty = cell == board.emptyCell,
                         size = tileSize,
+                        cornerScale = cornerScale,
                         modifier = Modifier.cellOffset(cell, pitch),
                     )
                 }
@@ -194,6 +198,7 @@ fun ShiftBoard(
                                 invalid = invalid?.takeIf { it.cell == cell },
                                 solved = solved,
                                 motion = motion,
+                                cornerScale = cornerScale,
                             )
                         }
                     }
@@ -226,8 +231,8 @@ private fun animatedCellOffset(cell: Cell, pitch: Dp, durationMs: Int, label: St
 
 /** A slot under each cell; the empty cell is a near-black recessed well with a hairline. */
 @Composable
-private fun EmptySlot(isEmpty: Boolean, size: Dp, modifier: Modifier) {
-    val shape = ShiftShapes.tile(size)
+private fun EmptySlot(isEmpty: Boolean, size: Dp, cornerScale: Float, modifier: Modifier) {
+    val shape = ShiftShapes.tile(size, cornerScale)
     Box(
         modifier
             .size(size)
@@ -235,6 +240,7 @@ private fun EmptySlot(isEmpty: Boolean, size: Dp, modifier: Modifier) {
             .then(
                 if (isEmpty) {
                     Modifier
+                        .clip(shape)
                         .drawBehind {
                             // Inner shadow from the top edge (CSS inset 0 2 6 rgba(0,0,0,.8)).
                             drawRect(
@@ -270,6 +276,7 @@ private fun NumberTile(
     invalid: InvalidPress?,
     solved: Boolean,
     motion: MotionSpec,
+    cornerScale: Float,
 ) {
     val offset = animatedCellOffset(cell, pitch, motion.tileSlideMs, label = "tile-$value")
     val focusSpec: AnimationSpec<Dp> = if (motion.focusMs > 0) tween(motion.focusMs, easing = MotionSpec.EaseOut) else snap()
@@ -327,8 +334,8 @@ private fun NumberTile(
         }
     }
 
-    val shape = ShiftShapes.tile(size)
-    val radius = ShiftShapes.tileRadius(size)
+    val shape = ShiftShapes.tile(size, cornerScale)
+    val radius = ShiftShapes.tileRadius(size, cornerScale)
     val lip = ShiftDimens.TileLip * (size / ShiftDimens.TileGameplay)
     val arrowColor = ShiftColors.OnColor.copy(alpha = if (selected) 1f else ShiftAlpha.MOVABLE_ARROW)
     Box(

@@ -327,6 +327,7 @@ private fun ResultsFrame(
                     tileSize = ShiftDimens.ResultsBoardTile,
                     gap = 7.dp,
                     numberStyle = ShiftType.tileNumber(ShiftDimens.ResultsBoardTile),
+                    cornerScale = ShiftShapes.SmallBoardCornerScale,
                     showMovable = false,
                     solved = true,
                 )

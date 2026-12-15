@@ -360,6 +360,7 @@ private fun DailyHero(
                     tileSize = ShiftDimens.DailyHeroBoardTile,
                     gap = 4.5.dp,
                     numberStyle = ShiftType.tileNumber(ShiftDimens.DailyHeroBoardTile),
+                    cornerScale = ShiftShapes.SmallBoardCornerScale,
                     showMovable = false,
                 )
             }

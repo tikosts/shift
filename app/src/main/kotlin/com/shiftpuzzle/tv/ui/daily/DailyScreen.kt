@@ -137,6 +137,7 @@ fun DailyScreen(
                         tileSize = ShiftDimens.DailyScreenBoardTile,
                         gap = 4.5.dp,
                         numberStyle = ShiftType.tileNumber(ShiftDimens.DailyScreenBoardTile),
+                        cornerScale = ShiftShapes.SmallBoardCornerScale,
                         showMovable = false,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {

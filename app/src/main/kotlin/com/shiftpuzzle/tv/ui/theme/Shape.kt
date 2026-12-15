@@ -13,13 +13,16 @@ object ShiftShapes {
     private val TileRadiusAtReference = 14.dp
     private val CursorRadiusAtReference = 15.dp
 
-    /** Tile radius scales with the tile: 14 dp on the 81 dp gameplay tile. */
-    fun tileRadius(tileSize: Dp): Dp = TileRadiusAtReference * (tileSize / ReferenceTile)
+    /** Share of the usual tile radius used on the small display boards (Daily, solved screen). */
+    const val SmallBoardCornerScale = 0.65f
+
+    /** Tile radius scales with the tile: 14 dp on the 81 dp gameplay tile; [scale] rounds it less on small boards. */
+    fun tileRadius(tileSize: Dp, scale: Float = 1f): Dp = TileRadiusAtReference * (tileSize / ReferenceTile) * scale
 
     /** Focus cursor radius scales with the tile: 15 dp on the 81 dp gameplay tile. */
     fun cursorRadius(tileSize: Dp): Dp = CursorRadiusAtReference * (tileSize / ReferenceTile)
 
-    fun tile(tileSize: Dp): Shape = RoundedCornerShape(tileRadius(tileSize))
+    fun tile(tileSize: Dp, scale: Float = 1f): Shape = RoundedCornerShape(tileRadius(tileSize, scale))
     fun cursor(tileSize: Dp): Shape = RoundedCornerShape(cursorRadius(tileSize))
 
     val IconTile = RoundedCornerShape(10.dp)
