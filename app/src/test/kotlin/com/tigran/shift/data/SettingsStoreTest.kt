@@ -22,10 +22,11 @@ class SettingsStoreTest {
     private fun assertBad(text: String) = assertTrue("expected Bad:\n$text", SettingsCodec.decode(text) is SettingsDecoded.Bad)
 
     @Test
-    fun `defaults follow the system animation setting and keep music off`() {
-        assertEquals(AppSettings(soundEffects = true, music = false, animations = true, reducedMotion = false), AppSettings.defaults(false))
+    fun `defaults follow the system animation setting and have sound and music on`() {
+        assertEquals(AppSettings(soundEffects = true, music = true, animations = true, reducedMotion = false), AppSettings.defaults(false))
         assertFalse(AppSettings.defaults(systemAnimationsRemoved = true).animations)
-        assertFalse(AppSettings.defaults(false).music)
+        assertTrue(AppSettings.defaults(false).music)
+        assertTrue(AppSettings.defaults(false).soundEffects)
     }
 
     @Test
@@ -65,7 +66,7 @@ class SettingsStoreTest {
         assertBad("")
         assertBad("SHIFT-SETTINGS 3\nsfx on\nmusic off\nanimations on\nreducedMotion off\nwelcomeSeen on\n")
         assertBad(good.replace("sfx on", "sfx maybe"))
-        assertBad(good.replace("music off\n", ""))
+        assertBad(good.replace("music on\n", ""))
         assertBad(good + "extra on\n")
         assertBad(good + "sfx off\n")
     }
@@ -87,19 +88,19 @@ class SettingsStoreTest {
     @Test
     fun `a change applies at once and is written to the file`() {
         val repo = SettingsRepository(FileSettingsStore(file), AppSettings())
-        repo.update { it.copy(music = true) }
-        assertTrue(repo.settings.value.music)
+        repo.update { it.copy(music = false) }
+        assertFalse(repo.settings.value.music)
         repo.flush()
-        assertTrue(FileSettingsStore(file).read()!!.music)
+        assertFalse(FileSettingsStore(file).read()!!.music)
         // A new repository starts from what was stored, not the defaults.
-        assertTrue(SettingsRepository(FileSettingsStore(file), AppSettings.defaults(true)).settings.value.music)
+        assertFalse(SettingsRepository(FileSettingsStore(file), AppSettings.defaults(true)).settings.value.music)
     }
 
     @Test
     fun `reset clears progress and totals but leaves settings alone`() {
         val progressFile = File(folder.root, "progress.txt")
         val settings = SettingsRepository(FileSettingsStore(file), AppSettings())
-        settings.update { it.copy(music = true) }
+        settings.update { it.copy(music = false) }
         FileProgressStore(progressFile).write(PlayerProgress(mapOf(1 to LevelRecord(3, 9, 40_000)), Totals(9, 40_000, 1)))
         val repo = ProgressRepository(FileProgressStore(progressFile))
         repo.reset()
@@ -107,6 +108,6 @@ class SettingsStoreTest {
         settings.flush()
         assertEquals(PlayerProgress(), repo.progress.value)
         assertEquals(PlayerProgress(), FileProgressStore(progressFile).read())
-        assertTrue(FileSettingsStore(file).read()!!.music)
+        assertFalse(FileSettingsStore(file).read()!!.music)
     }
 }

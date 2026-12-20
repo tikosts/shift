@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.tigran.shift.domain.AppSettings
 import com.tigran.shift.domain.PlayerProgress
@@ -64,7 +65,7 @@ fun settingTitle(item: SettingsItem) = when (item) {
 
 fun settingSubtitle(item: SettingsItem, settings: AppSettings) = when (item) {
     SettingsItem.SoundEffects -> "Slides, taps, completion chime"
-    SettingsItem.Music -> "Calm loop · off by default"
+    SettingsItem.Music -> "Calm loop"
     SettingsItem.Animations -> "Slides, hops, confetti tiles"
     SettingsItem.ReducedMotion ->
         if (settings.animations) "Shorter moves, no wobble" else "Not needed while animations are off"
@@ -257,6 +258,15 @@ private fun iconGlyph(item: SettingsItem) = when (item) {
     SettingsItem.Reset -> "↺"
 }
 
+/**
+ * The ♪ ♫ ◐ glyphs sit small in their font, so they are drawn larger to look the same size as ✦ ? ↺.
+ * Tuned on a real TV.
+ */
+private fun iconGlyphSize(item: SettingsItem) = when (item) {
+    SettingsItem.SoundEffects, SettingsItem.Music, SettingsItem.ReducedMotion -> 26.sp
+    else -> 16.sp
+}
+
 @Composable
 private fun SettingCard(
     item: SettingsItem,
@@ -295,7 +305,7 @@ private fun SettingCard(
                     .background(if (dim) ShiftColors.Raised else iconColor(item), ShiftShapes.IconTile),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(iconGlyph(item), style = ShiftType.CardTitle.copy(color = ShiftColors.OnColor))
+                Text(iconGlyph(item), style = ShiftType.CardTitle.copy(color = ShiftColors.OnColor, fontSize = iconGlyphSize(item)))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

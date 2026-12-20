@@ -643,7 +643,7 @@ let S,TM=[],gid=0,lastKey='';
 const later=(f,ms)=>TM.push(setTimeout(f,ms));
 function reset(){TM.forEach(clearTimeout);TM=[];clearInterval(S&&S.demoT);
   const keep=S?{audio:S.audio}:{audio:true};
-  S={screen:'welcome',focus:null,ov:null,P:blankP(),set:{sfx:true,music:false,anim:true,rm:sysRM},g:null,save:null,page:0,res:null,seen:false,flow:S?S.flow:null,dailyErr:false,missing:null,statsFrom:'menu',exitArm:0,...keep};
+  S={screen:'welcome',focus:null,ov:null,P:blankP(),set:{sfx:true,music:true,anim:true,rm:sysRM},g:null,save:null,page:0,res:null,seen:false,flow:S?S.flow:null,dailyErr:false,missing:null,statsFrom:'menu',exitArm:0,...keep};
   applySettings()}
 
 function makeGame(mode,level){const src=mode==='daily'?daily():lv(level);const b=src.b.slice();
@@ -902,7 +902,7 @@ SC.settings=()=>{const s=S.set;return `<div class="setg">
   ${S.audio?'':'<div class="note">No audio output detected. Sound settings are kept and apply when audio is available. Every sound has a visual equivalent.</div>'}
   <div class="sg">
    ${scard('s-sfx','Sound effects','Slides, taps, completion chime','♪','var(--r4)',s.sfx?'On':'Off')}
-   ${scard('s-music','Background music','Calm loop · off by default','♫','var(--t-norm)',s.music?'On':'Off')}
+   ${scard('s-music','Background music','Calm loop','♫','var(--t-norm)',s.music?'On':'Off')}
    ${scard('s-anim','Animations','Slides, hops, confetti tiles','✦','var(--r2)',s.anim?'On':'Off')}
    ${scard('s-rm','Reduced motion',s.anim?'Shorter moves, no wobble':'Not needed while animations are off','◐','var(--r3)',s.rm?'On':'Off',s.anim?'':'dim')}
    ${scard('s-howto','How to play','Three quick steps','?','var(--daily)','›')}

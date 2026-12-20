@@ -56,7 +56,8 @@ class SoundTest {
     @Test
     fun musicNeedsTheSettingAndAVisibleApp() {
         val on = AppSettings(music = true)
-        assertNull("off by default", musicFor(AppSettings(music = false), true, MusicScene.Menu))
+        assertTrue("on by default", AppSettings().music)
+        assertNull("off when switched off", musicFor(AppSettings(music = false), true, MusicScene.Menu))
         assertNull(musicFor(on, appVisible = false, scene = MusicScene.Game))
         assertEquals(MusicScene.Menu, musicFor(on, true, MusicScene.Menu))
     }

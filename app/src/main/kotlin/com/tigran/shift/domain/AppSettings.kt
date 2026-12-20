@@ -3,12 +3,12 @@ package com.tigran.shift.domain
 import com.tigran.shift.model.MotionMode
 
 /**
- * The player's preferences (the product spec §6 Settings). Music is off by default; animations default to the
+ * The player's preferences (the product spec §6 Settings). Sound effects and music are on by default; animations default to the
  * TV's own "remove animations" setting on first launch (see [defaults]).
  */
 data class AppSettings(
     val soundEffects: Boolean = true,
-    val music: Boolean = false,
+    val music: Boolean = true,
     val animations: Boolean = true,
     val reducedMotion: Boolean = false,
     /** False until the player has been through Welcome and How to play once. Kept by Reset progress. */

@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
  * ```
  * SHIFT-SETTINGS 2
  * sfx on
- * music off
+ * music on
  * animations on
  * reducedMotion off
  * welcomeSeen on

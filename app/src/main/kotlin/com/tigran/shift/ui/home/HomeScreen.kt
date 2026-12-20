@@ -234,6 +234,7 @@ fun HomeScreen(
                         subtitle = "Sound, motion, reset",
                         glyph = "⚙",
                         iconColor = ShiftColors.Raised,
+                        glyphColor = ShiftColors.OnBackground,
                         tag = HomeTags.SETTINGS,
                         requester = requesters.getValue(HomeFocus.Settings),
                         onFocus = { lastCard = HomeFocus.Settings; focusedNow = HomeFocus.Settings; onFocusChange(HomeFocus.Settings) },
@@ -289,6 +290,7 @@ private fun HubCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    glyphColor: Color = ShiftColors.OnColor,
 ) {
     FocusCard(
         onClick = onClick,
@@ -313,7 +315,7 @@ private fun HubCard(
                 Modifier.size(ShiftDimens.IconTile).background(iconColor, ShiftShapes.IconTile),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(glyph, style = ShiftType.CardTitleSmall.copy(color = ShiftColors.OnColor))
+                Text(glyph, style = ShiftType.CardTitleSmall.copy(color = glyphColor))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = ShiftType.CardTitle.copy(color = text))
