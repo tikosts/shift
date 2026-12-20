@@ -37,7 +37,7 @@ Physical TV: enable Developer options → USB/Network debugging, then `adb conne
 
 ## Status
 
-Physical-TV validation status: [docs/DEVICE-VALIDATION.md](docs/DEVICE-VALIDATION.md).
+Physical-TV validation status: [notes/DEVICE-VALIDATION.md](notes/DEVICE-VALIDATION.md).
 
 See the milestone plan (M0–M12) agreed in the first planning session; each milestone report lists
 what was tested on an emulator and what was tested on a physical TV with its remote.
