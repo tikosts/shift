@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shiftpuzzle.tv"
+    namespace = "com.tigran.shift"
     compileSdk {
         // Compose 1.13 (BOM 2026.12.00) requires compiling against 37.1+; targetSdk stays 37.
         version = release(37) {
@@ -13,7 +13,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.shiftpuzzle.tv"
+        applicationId = "com.tigran.shift"
         // API 26: java.time without desugaring (UTC daily date); covers Android TV 8+ and all Google TV.
         minSdk = 26
         targetSdk = 37

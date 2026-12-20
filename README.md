@@ -9,7 +9,7 @@ A colourful, minimalist 15-puzzle for Android TV / Google TV, played entirely wi
 
 | | |
 |---|---|
-| Application ID / namespace | `com.shiftpuzzle.tv` |
+| Application ID / namespace | `com.tigran.shift` |
 | minSdk / targetSdk / compileSdk | 26 / 37 / 37.2 |
 | Toolchain | Gradle 9.9.4, AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, JDK 25 (Android Studio JBR) |
 | UI | Jetpack Compose (BOM 2026.12.00) + Compose for TV `tv-material` 1.1.0 |
